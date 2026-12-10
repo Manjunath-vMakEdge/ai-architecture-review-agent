@@ -1,0 +1,68 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ai-architecture-review-agent"
+version = "0.1.0"
+description = "Evidence-backed enterprise architecture review application"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "MIT" }
+authors = [{ name = "Manjunath-vMakEdge" }]
+dependencies = [
+  "defusedxml>=0.7.1,<1",
+  "fastapi>=0.115,<1",
+  "httpx>=0.28,<1",
+  "markdown-it-py>=4,<5",
+  "pypdf>=7.3,<8",
+  "python-multipart>=0.0.26,<1",
+  "pydantic>=2.10,<3",
+  "pydantic-settings>=2.7,<3",
+  "streamlit>=1.68,<2",
+  "uvicorn[standard]>=0.34,<1",
+]
+
+[project.optional-dependencies]
+semantic = ["chromadb>=1.5,<2"]
+
+[project.scripts]
+aara-standards = "architecture_review_agent.standards_cli:main"
+aara-security-eval = "architecture_review_agent.security_eval:main"
+
+[dependency-groups]
+dev = [
+  "types-defusedxml>=0.7.0,<1",
+  "mypy>=1.14,<2",
+  "pytest>=8.3,<9",
+  "pytest-cov>=7,<8",
+  "ruff>=0.9,<1",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/architecture_review_agent"]
+
+[tool.pytest.ini_options]
+addopts = "--strict-config --strict-markers --cov=architecture_review_agent --cov-report=term-missing --cov-fail-under=85"
+testpaths = ["tests"]
+
+[tool.coverage.run]
+patch = ["subprocess"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src"]
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["streamlit.*", "chromadb.*"]
+ignore_missing_imports = true

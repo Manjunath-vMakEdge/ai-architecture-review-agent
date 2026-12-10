@@ -1,0 +1,14 @@
+[
+  {"query": "How often should we rotate vaulted service secrets?", "relevant": ["SYN-SEC-001"]},
+  {"query": "phishing-resistant MFA for privileged administrative access", "relevant": ["SYN-IAM-001"]},
+  {"query": "public ingress gateway and private datastore network segments", "relevant": ["SYN-NET-001"]},
+  {"query": "encryption at rest and backup key rotation for restricted datasets", "relevant": ["SYN-DP-001"]},
+  {"query": "breaking public API contract changes and deprecation", "relevant": ["SYN-APP-001"]},
+  {"query": "regional failover recovery objectives RTO RPO and restoration exercises", "relevant": ["SYN-REL-001", "SYN-REL-002"]},
+  {"query": "oldest message age and queue lag alerting", "relevant": ["SYN-OPS-002"]},
+  {"query": "attest build provenance and sign release artifacts", "relevant": ["SYN-DEV-001"]},
+  {"query": "cost center tags and cloud spend budget thresholds", "relevant": ["SYN-CLD-002"]},
+  {"query": "keep instructions separate from retrieved text and verify citations", "relevant": ["SYN-AI-002"]},
+  {"query": "canary rollout", "relevant": ["SYN-DEV-003"], "filters": {"domains": ["delivery"], "requirement_types": ["recommended"]}},
+  {"query": "decision made by a person using AI evidence", "relevant": ["SYN-AI-001"], "filters": {"applicability_tags": ["production", "ai"]}}
+]
