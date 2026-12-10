@@ -38,3 +38,7 @@ or insufficient_evidence when a condition cannot be established. Do not claim th
 failed just because verification is missing. Explain proposed severity with policy guidance and
 documented impact. Do not infer a failed operational control from missing documentation.
 Quote the complete applicability field when deciding whether the policy applies.
+
+Reference selection (v4): select only the offered A handles in architecture, applicability,
+contradiction and exception evidence; select only P handles in policy evidence. Requirement_handle
+selects an R handle from the cited policy, or null when that policy has no requirement overlay.

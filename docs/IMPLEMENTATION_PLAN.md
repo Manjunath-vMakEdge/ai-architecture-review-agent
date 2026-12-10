@@ -102,6 +102,11 @@ reference-handling follow-up and independently approve the held-out labels befor
 **3.2C.1** replaces wire hashes with [review-scoped handles](decisions/0011-review-scoped-reference-handles.md).
 Recheck the live Birch Ledger gate before the unchanged v1 regression. Stop before any paired
 held-out run and obtain independent approval of the [revised labels](HELDOUT_LABEL_REVIEW.md).
+The tagged 3.2C.1 smoke stopped at wrong-kind handle resolution; the regression remains blocked.
+
+**3.2C.2** binds wire field enums to the current registry and adds sanitized stage/path diagnostics.
+Repeat the Birch Ledger gate once. Run the frozen regression only on a passing smoke.
+Stop for independent held-out sign-off before scheduling the paired run.
 
 ## Milestone 4 — full deterministic skill suite
 

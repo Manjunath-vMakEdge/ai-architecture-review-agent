@@ -179,7 +179,9 @@ class SecurityReviewService:
                 limitations.append("Model execution did not produce a complete candidate response.")
             else:
                 findings, outcomes = validate_candidates(
-                    execution.candidate_json, evidence, dict(execution.reference_errors)
+                    execution.candidate_json,
+                    evidence,
+                    {error.candidate_number: error for error in execution.reference_errors},
                 )
                 if any(item.code == ValidationCode.INVALID_BATCH for item in outcomes):
                     status = ReviewStatus.FAILED

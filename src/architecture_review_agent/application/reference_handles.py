@@ -4,7 +4,7 @@ import json
 from collections.abc import Collection
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import Field, StringConstraints, ValidationError
 
@@ -26,6 +26,8 @@ from architecture_review_agent.domain.security_review import (
     ReviewEvidence,
     Satisfaction,
     ValidationCode,
+    ValidationOutcome,
+    ValidationStage,
 )
 from architecture_review_agent.domain.standards import PolicyChunk
 
@@ -67,9 +69,15 @@ class WireBatch(DocumentRecord):
 
 
 class ReferenceError(ValueError):
-    def __init__(self, code: ValidationCode) -> None:
+    def __init__(
+        self, code: ValidationCode, path: str, expected: str, actual: str, member: bool
+    ) -> None:
         super().__init__(code.value)
         self.code = code
+        self.path = path
+        self.expected = expected
+        self.actual = actual
+        self.member = member
 
 
 @dataclass(frozen=True)
@@ -129,19 +137,60 @@ class ReferenceRegistry:
             separators=(",", ":"),
         )
 
-    def _check(self, handle: str, kind: str, handles: Collection[str]) -> None:
+    def schema(self) -> dict[str, Any]:
+        """Bind strict Structured Outputs choices to this request's evidence."""
+        schema = WireBatch.model_json_schema()
+        defs = schema["$defs"]
+        if not self.architecture or not self.policies:
+            # No findings can have both required architecture context and a policy source.
+            return {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["findings"],
+                "properties": {
+                    "findings": {"type": "array", "maxItems": 0, "items": {"type": "null"}}
+                },
+            }
+
+        def allowed(handles: Collection[str], description: str) -> dict[str, Any]:
+            return {"type": "string", "enum": list(handles), "description": description}
+
+        defs["WireArchitectureCitation"]["properties"]["handle"] = allowed(
+            self.architecture, "Select an architecture block handle for this evidence excerpt."
+        )
+        defs["WirePolicyCitation"]["properties"]["handle"] = allowed(
+            self.policies, "Select a policy source handle for the named policy field."
+        )
+        requirement: dict[str, Any] = {"type": "null"}
+        if self.requirements:
+            requirement = {
+                "anyOf": [
+                    allowed(self.requirements, "Select a requirement handle from the same policy."),
+                    requirement,
+                ]
+            }
+        defs["WireCandidate"]["properties"]["requirement_handle"] = requirement
+        return schema
+
+    def _check(self, handle: str, kind: str, handles: Collection[str], path: str) -> None:
+        member = any(
+            handle in items for items in (self.architecture, self.policies, self.requirements)
+        )
+        actual = handle[0]
         if not handle.endswith("-" + self.scope):
-            raise ReferenceError(ValidationCode.REFERENCE_OUT_OF_SCOPE)
+            raise ReferenceError(ValidationCode.REFERENCE_OUT_OF_SCOPE, path, kind, actual, member)
         if not handle.startswith(kind):
-            raise ReferenceError(ValidationCode.REFERENCE_WRONG_KIND)
+            raise ReferenceError(ValidationCode.REFERENCE_WRONG_KIND, path, kind, actual, member)
         if handle not in handles:
-            raise ReferenceError(ValidationCode.REFERENCE_UNKNOWN)
+            raise ReferenceError(ValidationCode.REFERENCE_UNKNOWN, path, kind, actual, member)
 
     def resolve(self, raw: WireCandidate) -> CandidateFinding:
-        def arch(refs: tuple[WireArchitectureCitation, ...]) -> tuple[ArchitectureCitation, ...]:
+        def arch(
+            refs: tuple[WireArchitectureCitation, ...], path: str
+        ) -> tuple[ArchitectureCitation, ...]:
             citations = []
-            for ref in refs:
-                self._check(ref.handle, "A", self.architecture)
+            for index, ref in enumerate(refs):
+                self._check(ref.handle, "A", self.architecture, f"{path}[{index}].handle")
                 block = self.architecture[ref.handle]
                 citations.append(
                     ArchitectureCitation(
@@ -153,8 +202,8 @@ class ReferenceRegistry:
             return tuple(citations)
 
         policy_refs = []
-        for ref in raw.policy_evidence:
-            self._check(ref.handle, "P", self.policies)
+        for index, ref in enumerate(raw.policy_evidence):
+            self._check(ref.handle, "P", self.policies, f"policy_evidence[{index}].handle")
             p = self.policies[ref.handle]
             policy_refs.append(
                 PolicyCitation(
@@ -168,29 +217,33 @@ class ReferenceRegistry:
             )
         requirement_id = None
         if raw.requirement_handle is not None:
-            self._check(raw.requirement_handle, "R", self.requirements)
+            self._check(raw.requirement_handle, "R", self.requirements, "requirement_handle")
             requirement_id = self.requirements[raw.requirement_handle].requirement_id
         a = raw.assessment
         return CandidateFinding(
             classification=raw.classification,
             severity=raw.severity,
             requirement_id=requirement_id,
-            architecture_evidence=arch(raw.architecture_evidence),
+            architecture_evidence=arch(raw.architecture_evidence, "architecture_evidence"),
             policy_evidence=tuple(policy_refs),
             assessment=ClaimAssessment(
                 applicability=a.applicability,
                 satisfaction=a.satisfaction,
-                applicability_evidence=arch(a.applicability_evidence),
-                contradicting_evidence=arch(a.contradicting_evidence),
+                applicability_evidence=arch(
+                    a.applicability_evidence, "assessment.applicability_evidence"
+                ),
+                contradicting_evidence=arch(
+                    a.contradicting_evidence, "assessment.contradicting_evidence"
+                ),
                 exception_status=a.exception_status,
-                exception_evidence=arch(a.exception_evidence),
+                exception_evidence=arch(a.exception_evidence, "assessment.exception_evidence"),
                 severity_rationale=a.severity_rationale,
             ),
             explanation=raw.explanation,
             recommendation=raw.recommendation,
         )
 
-    def normalize_response(self, payload: str) -> tuple[str, dict[int, ValidationCode]]:
+    def normalize_response(self, payload: str) -> tuple[str, dict[int, ValidationOutcome]]:
         """Preserve ordinals. Only trusted adapter diagnostics may preempt canonical validation."""
         if len(payload.encode()) > 120_000:
             return payload, {}
@@ -212,17 +265,55 @@ class ReferenceRegistry:
                 candidate = WireCandidate.model_validate(raw)
                 candidates.append(self.resolve(candidate).model_dump(mode="json"))
             except ValidationError as exc:
-                errors[number] = (
-                    ValidationCode.REFERENCE_MALFORMED
-                    if any(
-                        item["type"] == "string_pattern_mismatch"
-                        and item["loc"][-1] in {"handle", "requirement_handle"}
-                        for item in exc.errors(include_input=False)
+                error = exc.errors(include_input=False)[0]
+                loc = error["loc"]
+                # Never include arbitrary keys, e.g. extra fields written by the model.
+                safe = {
+                    "architecture_evidence",
+                    "policy_evidence",
+                    "assessment",
+                    "handle",
+                    "requirement_handle",
+                    "applicability_evidence",
+                    "contradicting_evidence",
+                    "exception_evidence",
+                    "field",
+                    "excerpt",
+                    "classification",
+                    "severity",
+                }
+                field = ".".join(str(part) for part in loc if isinstance(part, int) or part in safe)
+                reference = any(part in {"handle", "requirement_handle"} for part in loc)
+                expected = (
+                    (
+                        "R"
+                        if "requirement_handle" in loc
+                        else "P"
+                        if "policy_evidence" in loc
+                        else "A"
                     )
-                    else ValidationCode.INVALID_CANDIDATE
+                    if reference
+                    else None
+                )
+                errors[number] = ValidationOutcome(
+                    candidate_number=number,
+                    stage=ValidationStage.SCHEMA,
+                    code=ValidationCode.REFERENCE_MALFORMED
+                    if reference
+                    else ValidationCode.INVALID_CANDIDATE,
+                    field_path=field or None,
+                    expected_kind=expected,
                 )
                 candidates.append(None)
             except ReferenceError as exc:
-                errors[number] = exc.code
+                errors[number] = ValidationOutcome(
+                    candidate_number=number,
+                    code=exc.code,
+                    stage=ValidationStage.RESOLUTION,
+                    field_path=exc.path,
+                    expected_kind=exc.expected,
+                    actual_kind=exc.actual,
+                    registry_member=exc.member,
+                )
                 candidates.append(None)
         return json.dumps({"findings": candidates}), errors

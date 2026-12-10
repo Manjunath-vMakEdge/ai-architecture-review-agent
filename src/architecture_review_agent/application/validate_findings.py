@@ -20,6 +20,7 @@ from architecture_review_agent.domain.security_review import (
     ValidatedFinding,
     ValidationCode,
     ValidationOutcome,
+    ValidationStage,
 )
 from architecture_review_agent.domain.standards import PolicyChunk, RequirementType
 
@@ -30,30 +31,33 @@ def _reference_error(
     candidate: CandidateFinding,
     evidence: ReviewEvidence,
     policy: PolicyChunk,
-) -> ValidationCode | None:
+) -> tuple[ValidationCode, str, str] | None:
     blocks = {item.block_id: item for item in evidence.blocks}
     assessment = candidate.assessment
-    for ref in (
-        *candidate.architecture_evidence,
-        *assessment.applicability_evidence,
-        *assessment.contradicting_evidence,
-        *assessment.exception_evidence,
+    for role, refs in (
+        ("architecture_evidence", candidate.architecture_evidence),
+        ("assessment.applicability_evidence", assessment.applicability_evidence),
+        ("assessment.contradicting_evidence", assessment.contradicting_evidence),
+        ("assessment.exception_evidence", assessment.exception_evidence),
     ):
-        if ref.snapshot_id != evidence.snapshot_id:
-            return ValidationCode.ARCHITECTURE_SNAPSHOT_MISMATCH
-        if ref.block_id not in blocks:
-            return ValidationCode.ARCHITECTURE_BLOCK_MISMATCH
-        if not ref.excerpt.strip() or ref.excerpt not in blocks[ref.block_id].text:
-            return ValidationCode.ARCHITECTURE_EXCERPT_MISMATCH
-    for policy_ref in candidate.policy_evidence:
+        for index, ref in enumerate(refs):
+            path = f"{role}[{index}]"
+            if ref.snapshot_id != evidence.snapshot_id:
+                return ValidationCode.ARCHITECTURE_SNAPSHOT_MISMATCH, path + ".snapshot_id", "A"
+            if ref.block_id not in blocks:
+                return ValidationCode.ARCHITECTURE_BLOCK_MISMATCH, path + ".block_id", "A"
+            if not ref.excerpt.strip() or ref.excerpt not in blocks[ref.block_id].text:
+                return ValidationCode.ARCHITECTURE_EXCERPT_MISMATCH, path + ".excerpt", "A"
+    for index, policy_ref in enumerate(candidate.policy_evidence):
+        path = f"policy_evidence[{index}]"
         if policy_ref.snapshot_id != policy.source.snapshot_id:
-            return ValidationCode.POLICY_SNAPSHOT_MISMATCH
+            return ValidationCode.POLICY_SNAPSHOT_MISMATCH, path + ".snapshot_id", "P"
         if policy_ref.block_id != policy.source.block_id:
-            return ValidationCode.POLICY_BLOCK_MISMATCH
+            return ValidationCode.POLICY_BLOCK_MISMATCH, path + ".block_id", "P"
         if not policy_ref.excerpt.strip() or policy_ref.excerpt not in getattr(
             policy.standard, policy_ref.field.value
         ):
-            return ValidationCode.POLICY_EXCERPT_MISMATCH
+            return ValidationCode.POLICY_EXCERPT_MISMATCH, path + ".excerpt", "P"
     clauses = tuple(
         clause
         for clause in evidence.requirements
@@ -68,7 +72,7 @@ def _reference_error(
             ref.field == PolicyField.REQUIREMENT and clause.text in ref.excerpt
             for ref in candidate.policy_evidence
         ):
-            return ValidationCode.REQUIREMENT_MISMATCH
+            return ValidationCode.REQUIREMENT_MISMATCH, "requirement_handle", "R"
     return None
 
 
@@ -120,7 +124,7 @@ def _disposition(
 def validate_candidates(
     payload: str | None,
     evidence: ReviewEvidence,
-    reference_errors: Mapping[int, ValidationCode] | None = None,
+    reference_errors: Mapping[int, ValidationOutcome] | None = None,
 ) -> tuple[tuple[ValidatedFinding, ...], tuple[ValidationOutcome, ...]]:
     try:
         if payload is None or len(payload.encode()) > MAX_RESPONSE_BYTES:
@@ -134,7 +138,14 @@ def validate_candidates(
         ):
             raise ValueError
     except (ValueError, RecursionError):
-        return (), (ValidationOutcome(candidate_number=0, code=ValidationCode.INVALID_BATCH),)
+        return (), (
+            ValidationOutcome(
+                candidate_number=0,
+                code=ValidationCode.INVALID_BATCH,
+                stage=ValidationStage.SCHEMA,
+                field_path="findings",
+            ),
+        )
 
     blocks = {item.block_id: item for item in evidence.blocks}
     policies = {
@@ -146,15 +157,17 @@ def validate_candidates(
     seen: set[str] = set()
     for number, raw in enumerate(batch["findings"], 1):
         if reference_errors and number in reference_errors:
-            outcomes.append(
-                ValidationOutcome(candidate_number=number, code=reference_errors[number])
-            )
+            outcomes.append(reference_errors[number])
             continue
         try:
             candidate = CandidateFinding.model_validate(raw)
         except ValidationError:
             outcomes.append(
-                ValidationOutcome(candidate_number=number, code=ValidationCode.INVALID_CANDIDATE)
+                ValidationOutcome(
+                    candidate_number=number,
+                    code=ValidationCode.INVALID_CANDIDATE,
+                    stage=ValidationStage.SCHEMA,
+                )
             )
             continue
         keys = {(ref.standard_id, ref.version) for ref in candidate.policy_evidence}
@@ -163,26 +176,33 @@ def validate_candidates(
                 ValidationOutcome(
                     candidate_number=number,
                     code=ValidationCode.MIXED_POLICIES,
+                    stage=ValidationStage.CANONICAL,
+                    field_path="policy_evidence",
+                    expected_kind="P",
                     original_classification=candidate.classification,
                 )
             )
             continue
         key = next(iter(keys))
         policy = policies.get(key)
-        error: ValidationCode | None
+        error: tuple[ValidationCode, str, str] | None
         if policy is None:
             error = (
-                ValidationCode.WRONG_POLICY_VERSION
+                (ValidationCode.WRONG_POLICY_VERSION, "policy_evidence[0].version", "P")
                 if key[0] in policy_ids
-                else ValidationCode.UNKNOWN_POLICY_ID
+                else (ValidationCode.UNKNOWN_POLICY_ID, "policy_evidence[0].standard_id", "P")
             )
         else:
             error = _reference_error(candidate, evidence, policy)
         if error is not None:
+            error_code, field_path, kind = error
             outcomes.append(
                 ValidationOutcome(
                     candidate_number=number,
-                    code=error,
+                    code=error_code,
+                    stage=ValidationStage.CANONICAL,
+                    field_path=field_path,
+                    expected_kind=kind,
                     references_valid=False,
                     original_classification=candidate.classification,
                 )
@@ -243,6 +263,7 @@ def validate_candidates(
             ValidationOutcome(
                 candidate_number=number,
                 code=code,
+                stage=ValidationStage.DISPOSITION,
                 references_valid=True,
                 original_classification=candidate.classification,
                 final_classification=classification

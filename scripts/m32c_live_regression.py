@@ -12,7 +12,7 @@ from time import monotonic
 
 import httpx
 
-from architecture_review_agent.application.reference_handles import WireBatch
+from architecture_review_agent.application.reference_handles import ReferenceRegistry
 from architecture_review_agent.composition import (
     build_ingestion_service,
     build_security_model,
@@ -22,6 +22,7 @@ from architecture_review_agent.composition import (
 from architecture_review_agent.config import ModelProvider, Settings
 from architecture_review_agent.domain.security_review import (
     ModelStatus,
+    ValidationStage,
 )
 from architecture_review_agent.evaluation_provenance import run_provenance, source_provenance
 from architecture_review_agent.security_eval import Scenario, score, severity_agreement
@@ -29,7 +30,7 @@ from architecture_review_agent.security_eval import Scenario, score, severity_ag
 assert sys.argv[1:] == ["--send-synthetic-to-openai"], "Explicit consent required."
 os.umask(0o077)
 model_id = "gpt-5.4-mini-2026-03-17"
-out = Path("artifacts/m32c-reference-handles")
+out = Path("artifacts/m32c-constrained-references")
 out.mkdir(exist_ok=True, parents=True)
 assert not list(out.glob("*.json")), "Use fresh directory to avoid repeat charges."
 old = json.loads(Path("artifacts/m31-live/benchmark.json").read_bytes())
@@ -56,7 +57,11 @@ except httpx.HTTPError:
     raise SystemExit("Model availability check failed.") from None
 print("Model preflight HTTP", response.status_code, flush=True)
 assert response.status_code == 200 and response.json().get("id") == model_id
-previous_reports = (Path("artifacts/m32c/smoke.json"), Path("artifacts/m32c/repeat/smoke.json"))
+previous_reports = (
+    Path("artifacts/m32c/smoke.json"),
+    Path("artifacts/m32c/repeat/smoke.json"),
+    Path("artifacts/m32c-reference-handles/smoke.json"),
+)
 spent = sum(
     (
         Decimal(str(json.loads(path.read_bytes())["result"]["metadata"]["estimated_cost_usd"]))
@@ -64,7 +69,7 @@ spent = sum(
     ),
     Decimal(0),
 )
-assert spent == Decimal("0.03190350"), "Unexpected prior milestone spend."
+assert spent == Decimal("0.04192725"), "Unexpected prior milestone spend."
 accounted = spent
 failures = 0
 reserves = []
@@ -76,7 +81,11 @@ class BudgetedModel:
         global spent, accounted, failures
         bound = (
             len(request.model_dump_json().encode())
-            + len(json.dumps(WireBatch.model_json_schema()).encode())
+            + len(
+                json.dumps(
+                    ReferenceRegistry.build(request.evidence, "cost-bound").schema()
+                ).encode()
+            )
             + 8192
         )
         reserve = (bound * ir + request.max_output_tokens * rate_out) / 1_000_000
@@ -134,10 +143,16 @@ assert any(
     f.assessment
     and f.requirement_id == "SYN-DP-001.encryption"
     and f.classification == "potential_violation"
+    and f.proposed_severity == "high"
     and any("unencrypted" in citation.excerpt for citation in f.architecture_evidence)
     for f in result.findings
 ), "No retained, source-linked Birch Ledger encryption conflict."
-assert all(not v.code.structural_failure for v in result.validation)
+assert all(
+    not v.code.structural_failure
+    and v.stage != ValidationStage.RESOLUTION
+    and v.references_valid is True
+    for v in result.validation
+), "Smoke candidate failed reference or structural validation."
 print("Smoke passed:", len(result.findings), "retained; estimated USD", spent, flush=True)
 start = datetime.now(UTC)
 cases = []

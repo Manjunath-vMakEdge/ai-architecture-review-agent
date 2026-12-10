@@ -7,13 +7,13 @@ from uuid import uuid4
 import httpx
 from pydantic import BaseModel, ValidationError
 
-from architecture_review_agent.application.reference_handles import ReferenceRegistry, WireBatch
+from architecture_review_agent.application.reference_handles import ReferenceRegistry
 from architecture_review_agent.domain.models import ReviewMetadata
 from architecture_review_agent.domain.security_review import (
     ModelExecution,
     ModelReviewRequest,
     ModelStatus,
-    ValidationCode,
+    ValidationOutcome,
 )
 
 
@@ -75,7 +75,7 @@ class OpenAIReviewModel:
         request_id = None
         candidate_json = None
         status = ModelStatus.UNAVAILABLE
-        reference_errors: dict[int, ValidationCode] = {}
+        reference_errors: dict[int, ValidationOutcome] = {}
         registry = ReferenceRegistry.build(request.evidence, uuid4().hex)
         data = {
             "model": self._model,
@@ -89,9 +89,9 @@ class OpenAIReviewModel:
             "text": {
                 "format": {
                     "type": "json_schema",
-                    "name": "security_candidates_v3",
+                    "name": "security_candidates_v4",
                     "strict": True,
-                    "schema": WireBatch.model_json_schema(),
+                    "schema": registry.schema(),
                 }
             },
         }
@@ -163,7 +163,7 @@ class OpenAIReviewModel:
         return ModelExecution(
             status=status,
             candidate_json=candidate_json,
-            reference_errors=tuple(reference_errors.items()),
+            reference_errors=tuple(reference_errors.values()),
             metadata=ReviewMetadata(
                 provider="openai",
                 model=response.model if response else self._model,

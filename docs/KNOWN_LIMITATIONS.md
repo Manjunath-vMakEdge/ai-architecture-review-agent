@@ -4,6 +4,10 @@ The [3.2C smoke attempts](COMPARATIVE_EVALUATION.md) confirmed provider acceptan
 the pinned model. All five typed candidates failed policy snapshot validation across two requests.
 Until a clean smoke retains usable findings, v2 quality and comparative latency remain unknown.
 
+The 3.2C.1 handle contract also passed strict provider parsing. Its one live smoke rejected all
+three candidates for wrong-kind handles before canonical validation. The revised wire failure
+does not establish a comparative quality result. [Evaluation record](COMPARATIVE_EVALUATION.md)
+
 - **The live provider baseline covers one model snapshot and a small synthetic set.** The credentialed run verified structured responses and recorded latency, token usage, and estimated cost. It also found source-valid classification and exception-handling errors. [Evaluation results](EVALUATION_RESULTS.md)
 - **Exact excerpts establish provenance.** The validator leaves semantic support, policy applicability, conflicting evidence, exception approval and proposed severity to human judgment.
 - **Input and corpus coverage are bounded.** Image-only PDF needs OCR, complex layout can obscure order, DOCX extraction covers a subset of structure, and deeply nested Markdown may omit material. Context limits may exclude blocks or policies. Coverage warnings can inform review but cannot recover missing evidence.

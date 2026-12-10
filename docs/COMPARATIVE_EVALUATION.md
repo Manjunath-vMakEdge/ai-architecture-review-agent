@@ -1,6 +1,48 @@
 # Milestone 3.2C comparative evaluation
 
+## 3.2C.2 constrained reference selection
+
+The [v4 ADR](decisions/0012-constrain-reference-selection.md) records the shared v3 pattern
+defect and the exact request-scoped enum constraints used at the provider boundary. The
+[final held-out proposal and change record](HELDOUT_LABEL_REVIEW.md) await independent sign-off.
+Previously tagged sources, benchmark results and three failed smoke artifacts below are preserved.
+
 The sections below preserve the original v2 evaluation. The [reference contract ADR](decisions/0011-review-scoped-reference-handles.md) documents the 3.2C.1 correction. The [revised held-out labels](HELDOUT_LABEL_REVIEW.md) are a separate proposal.
+
+## 3.2C.1 reference contract smoke
+
+On December 10, 2026 at 23:16:37 UTC, the clean tagged revision
+`1b29d10c23bda387a7e1505a065b9f65139fd2c0517d5f60b3b40a27181f6794`
+(`milestone-3.2c1-evaluation-source`, branch `codex/milestone-3.2c-reference-handles`)
+made one credentialed Birch Ledger call. Preflight returned HTTP 200 and the API returned the
+pinned `gpt-5.4-mini-2026-03-17` model with strict schema 3. The skill was 3.0.0 and the
+configuration SHA-256 was `01bf39a640dc556d1ed1c67b417e30c6c4a5a84289e9a71808fb8559f9aeccfc`.
+The fixture, corpus, lockfile, BM25 settings, timeout, output budget and rates matched the earlier
+smokes. Three architecture blocks and 14 policies were covered.
+
+All three typed candidates returned an in-scope, syntactically valid handle with the wrong kind
+for its field. They were rejected as `reference_wrong_kind` during wire resolution, before
+canonical identity, excerpt, requirement association or disposition checks. No finding was retained.
+The sanitized artifact does not identify the failing field or supplied kind. Thus populated typed
+assessments were parsed, while relevance, exact citations and application dispositions could not
+be verified on a retained live finding. The independent offline tests verify canonical provenance
+and the intended assessment and disposition behavior for accepted fixture candidates.
+
+The call took **6,045 ms**, used **3,783 input** and **1,597 output tokens**, and cost an estimated
+**$0.01002375**. Including the prior **$0.03190350**, cumulative estimated spending is
+**$0.04192725** of $3. The ignored export `artifacts/m32c-reference-handles/smoke.json` has
+SHA-256 `daec1c506b1d282509351d0c1cb6deef2602a9014b422fbd072a32dc64acfde8`. Original
+v1/v2 source tags, failed smoke exports, baseline labels and scores are preserved. The original
+17-scenario regression and both held-out runs were skipped per the smoke gate. No repeat was attempted.
+
+Recommended follow-up for approval: constrain each wire field to its own A, P or R handle schema,
+and return safe diagnostics for expected kind and field path without recording model prose or raw
+handles. Keep current fail-closed resolution and change no review reasoning or gold. Validate
+the refined wire schema offline before authorizing a single new smoke.
+
+Both offline suites passed before tagging: default **95 passed, one optional Chroma skip,
+90.06% coverage**; semantic extra **96 passed, 92.49% coverage**. The default suite emitted the
+existing Starlette warning. Ruff lint and format, mypy, lockfile and whitespace checks passed.
 
 ## Decision
 

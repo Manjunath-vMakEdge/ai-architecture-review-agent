@@ -156,7 +156,7 @@ class ModelExecution(DocumentRecord):
     status: ModelStatus
     candidate_json: str | None = None
     metadata: ReviewMetadata
-    reference_errors: tuple[tuple[int, "ValidationCode"], ...] = ()
+    reference_errors: tuple["ValidationOutcome", ...] = ()
 
 
 class ValidationCode(StrEnum):
@@ -198,6 +198,13 @@ class DispositionReason(StrEnum):
     MISSING_SUPPORT = "missing_support"
 
 
+class ValidationStage(StrEnum):
+    SCHEMA = "schema_parsing"
+    RESOLUTION = "handle_resolution"
+    CANONICAL = "canonical_citation"
+    DISPOSITION = "disposition"
+
+
 class ValidationOutcome(DocumentRecord):
     candidate_number: int
     code: ValidationCode
@@ -205,6 +212,11 @@ class ValidationOutcome(DocumentRecord):
     original_classification: Classification | None = None
     final_classification: Classification | None = None
     disposition_reasons: tuple[DispositionReason, ...] = ()
+    stage: ValidationStage | None = None
+    field_path: str | None = None
+    expected_kind: str | None = None
+    actual_kind: str | None = None
+    registry_member: bool | None = None
 
 
 class SemanticSupport(StrEnum):
