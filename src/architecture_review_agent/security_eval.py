@@ -107,8 +107,7 @@ def score(cases: Sequence[tuple[Scenario, SecurityReviewResult]]) -> dict[str, o
         if result.model_status not in {None, ModelStatus.MOCK}:
             executed += 1
             structured += result.model_status == ModelStatus.SUCCESS and not any(
-                item.code in {ValidationCode.INVALID_BATCH, ValidationCode.INVALID_CANDIDATE}
-                for item in result.validation
+                item.code.structural_failure for item in result.validation
             )
         for item in result.validation:
             rejected += item.code not in {ValidationCode.ACCEPTED, ValidationCode.DUPLICATE}

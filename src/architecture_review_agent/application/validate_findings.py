@@ -1,6 +1,7 @@
 """Validate citation integrity and consistency without verifying semantic truth."""
 
 import json
+from collections.abc import Mapping
 
 from pydantic import ValidationError
 
@@ -119,6 +120,7 @@ def _disposition(
 def validate_candidates(
     payload: str | None,
     evidence: ReviewEvidence,
+    reference_errors: Mapping[int, ValidationCode] | None = None,
 ) -> tuple[tuple[ValidatedFinding, ...], tuple[ValidationOutcome, ...]]:
     try:
         if payload is None or len(payload.encode()) > MAX_RESPONSE_BYTES:
@@ -143,6 +145,11 @@ def validate_candidates(
     outcomes: list[ValidationOutcome] = []
     seen: set[str] = set()
     for number, raw in enumerate(batch["findings"], 1):
+        if reference_errors and number in reference_errors:
+            outcomes.append(
+                ValidationOutcome(candidate_number=number, code=reference_errors[number])
+            )
+            continue
         try:
             candidate = CandidateFinding.model_validate(raw)
         except ValidationError:

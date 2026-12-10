@@ -1,5 +1,7 @@
 # Milestone 3.1 evaluation results
 
+The [Milestone 3.2C smoke report](COMPARATIVE_EVALUATION.md) is separate from this frozen historical scorecard. Live schema v2 parsed successfully, but citation validation blocked the regression. The held-out dataset is awaiting approval.
+
 ## Run record
 
 | Field | Observed value |

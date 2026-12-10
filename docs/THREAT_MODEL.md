@@ -1,5 +1,7 @@
 # Threat model
 
+Schema v3 rejects malformed, unknown, wrong-kind and foreign-scope handles at the provider boundary. The handle namespace narrows reference resolution. Untrusted content can still induce valid-but-misleading citations, so exact excerpt validation and human review remain required. [Reference contract ADR](decisions/0011-review-scoped-reference-handles.md)
+
 ## Scope and method
 
 This threat model covers the proposed local application through human feedback. External model providers and future AWS deployment are trust boundaries; service-specific cloud threats will be added before deployment. STRIDE is used as a prompt, supplemented by AI-specific abuse and privacy risks.

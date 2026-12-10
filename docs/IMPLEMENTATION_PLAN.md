@@ -95,6 +95,14 @@ gate completed for the approved live baseline. The baseline remains frozen for c
   evaluate against frozen v1 and an independently adjudicated held-out dataset. Milestone 4
   remains on hold pending comparative results.
 
+The [3.2C first delivery](COMPARATIVE_EVALUATION.md) records two live v2 smoke attempts and the
+60-case held-out proposal. The citation gate blocked the original regression. Review the proposed
+reference-handling follow-up and independently approve the held-out labels before continuing.
+
+**3.2C.1** replaces wire hashes with [review-scoped handles](decisions/0011-review-scoped-reference-handles.md).
+Recheck the live Birch Ledger gate before the unchanged v1 regression. Stop before any paired
+held-out run and obtain independent approval of the [revised labels](HELDOUT_LABEL_REVIEW.md).
+
 ## Milestone 4 — full deterministic skill suite
 
 **Outcome:** identity, networking, reliability, operational-readiness, and cost skills join security.

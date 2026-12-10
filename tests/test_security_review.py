@@ -15,6 +15,7 @@ from architecture_review_agent.adapters.models.mock import MockReviewModel
 from architecture_review_agent.adapters.models.openai import OpenAIReviewModel
 from architecture_review_agent.api import create_app
 from architecture_review_agent.application.ingest import make_snapshot
+from architecture_review_agent.application.reference_handles import ReferenceRegistry, WireCandidate
 from architecture_review_agent.application.review_export import review_markdown
 from architecture_review_agent.application.validate_findings import validate_candidates
 from architecture_review_agent.composition import build_security_model, build_security_service
@@ -327,6 +328,95 @@ def test_distinct_requirements_with_same_policy_and_evidence_survive():
     }
 
 
+@pytest.mark.parametrize(
+    ("mutation", "code"),
+    [
+        ("none", ValidationCode.ACCEPTED),
+        ("malformed", ValidationCode.REFERENCE_MALFORMED),
+        ("unknown", ValidationCode.REFERENCE_UNKNOWN),
+        ("foreign", ValidationCode.REFERENCE_OUT_OF_SCOPE),
+        ("wrong_kind", ValidationCode.REFERENCE_WRONG_KIND),
+        ("cross_policy", ValidationCode.REQUIREMENT_MISMATCH),
+        ("mixed_policy", ValidationCode.MIXED_POLICIES),
+        ("wrong_field", ValidationCode.POLICY_EXCERPT_MISMATCH),
+        ("contrary", ValidationCode.ACCEPTED),
+        ("forged_exception", ValidationCode.ARCHITECTURE_EXCERPT_MISMATCH),
+    ],
+)
+def test_reference_registry_resolution(mutation, code):
+    evidence = (
+        build_security_service(Settings())
+        .prepare(snapshot(TEXT, "Backups are encrypted."))
+        .evidence
+    )
+    registry = ReferenceRegistry.build(evidence, "run-1")
+    assert registry == ReferenceRegistry.build(evidence, "run-1")
+    foreign = ReferenceRegistry.build(evidence, "run-2")
+    assert set(registry.architecture).isdisjoint(foreign.architecture)
+    arch_handle, contrary_handle = registry.architecture
+    policy_handle = next(
+        h for h, p in registry.policies.items() if p.standard.standard_id == "SYN-DP-001"
+    )
+    requirement_handle = next(
+        h for h, c in registry.requirements.items() if c.requirement_id == "SYN-DP-001.encryption"
+    )
+    raw = candidate(evidence)
+    del raw["requirement_id"]
+    raw["requirement_handle"] = requirement_handle
+    for entries in (
+        raw["architecture_evidence"],
+        raw["assessment"]["applicability_evidence"],
+        raw["assessment"]["exception_evidence"],
+    ):
+        entries[:] = [{"handle": arch_handle, "excerpt": TEXT}]
+    raw["policy_evidence"] = [
+        {"handle": policy_handle, "field": ref["field"], "excerpt": ref["excerpt"]}
+        for ref in raw["policy_evidence"]
+    ]
+    assert (
+        registry.resolve(WireCandidate.model_validate(raw)).requirement_id
+        == "SYN-DP-001.encryption"
+    )
+    mutation_handles = {
+        "malformed": "junk",
+        "unknown": "A999-" + registry.scope,
+        "foreign": next(iter(foreign.architecture)),
+        "wrong_kind": policy_handle,
+    }
+    if mutation in mutation_handles:
+        raw["architecture_evidence"][0]["handle"] = mutation_handles[mutation]
+    elif mutation == "cross_policy":
+        raw["requirement_handle"] = next(
+            h for h, c in registry.requirements.items() if c.standard_id == "SYN-IAM-002"
+        )
+    elif mutation == "mixed_policy":
+        raw["policy_evidence"][1]["handle"] = next(iter(registry.policies))
+    elif mutation == "wrong_field":
+        raw["policy_evidence"][0]["field"] = "exceptions"
+    elif mutation == "contrary":
+        raw["assessment"]["contradicting_evidence"] = [
+            {"handle": contrary_handle, "excerpt": "Backups are encrypted."}
+        ]
+    elif mutation == "forged_exception":
+        raw["assessment"]["exception_evidence"][0]["excerpt"] = "Invented approval"
+    payload, errors = registry.normalize_response(json.dumps({"findings": [raw]}))
+    findings, (outcome,) = validate_candidates(payload, evidence, errors)
+    assert outcome.code == code
+    if code == ValidationCode.ACCEPTED:
+        (finding,) = findings
+        assert finding.architecture_evidence[0].block_id == evidence.blocks[0].block_id
+        assert (
+            finding.policy_evidence[0].snapshot_id
+            == registry.policies[policy_handle].source.snapshot_id
+        )
+        assert finding.proposed_severity == "high"
+        assert finding.classification == (
+            "missing_information" if mutation == "contrary" else "potential_violation"
+        )
+    else:
+        assert not findings
+
+
 def test_deduplication_and_missing_information():
     service = build_security_service(Settings())
     doc = snapshot(TEXT)
@@ -359,7 +449,24 @@ def test_openai_request_roles_schema_and_usage():
         assert body["tools"] == [] and body["store"] is False
         assert body["text"]["format"]["strict"] is True
         assert body["max_output_tokens"] == 4000
-        evidence = ReviewEvidence.model_validate_json(untrusted["content"])
+        packet = json.loads(untrusted["content"])
+        arch = packet["architecture"][0]
+        policy = next(p for p in packet["policies"] if p["standard"]["standard_id"] == "SYN-DP-001")
+        assert "block_id" not in arch and "snapshot_id" not in policy
+        evidence = service.prepare(doc).evidence
+        payload = candidate(evidence)
+        payload["requirement_handle"] = policy["requirements"][0]["handle"]
+        del payload["requirement_id"]
+        for target in (
+            payload["architecture_evidence"],
+            payload["assessment"]["applicability_evidence"],
+            payload["assessment"]["exception_evidence"],
+        ):
+            target[:] = [{"handle": arch["handle"], "excerpt": arch["text"]}]
+        payload["policy_evidence"] = [
+            {"handle": policy["handle"], "field": ref["field"], "excerpt": ref["excerpt"]}
+            for ref in payload["policy_evidence"]
+        ]
         return httpx.Response(
             200,
             headers={"x-request-id": "fixture"},
@@ -373,7 +480,7 @@ def test_openai_request_roles_schema_and_usage():
                         "content": [
                             {
                                 "type": "output_text",
-                                "text": json.dumps({"findings": [candidate(evidence)]}),
+                                "text": json.dumps({"findings": [payload]}),
                             }
                         ],
                     }
@@ -523,7 +630,7 @@ def test_evaluation_subset_and_explicit_result_export(monkeypatch, capsys):
     assert provenance["dataset_sha256"] == sha256(DATASET.read_bytes()).hexdigest()
     assert provenance["git_commit"] and provenance["lockfile_sha256"]
     assert len(provenance["runtime_configuration_sha256"]) == 64
-    assert provenance["skills"][0]["schema_version"] == "2"
+    assert provenance["skills"][0]["schema_version"] == "3"
     assert provenance["returned_models"] == ["controlled"]
     assert report["severity_agreement"]["exact_matches"] == 1
     assert report["review_results"][0]["result"]["findings"][0]["standard_id"] == "SYN-DP-001"

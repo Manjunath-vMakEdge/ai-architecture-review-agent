@@ -1,5 +1,8 @@
 # Milestone 3.2 quality improvement plan
 
+The [held-out label change record](HELDOUT_LABEL_REVIEW.md) supersedes the proposed scoring
+details for the revised held-out package. The frozen v1 regression keeps its original scorer.
+
 The [baseline adjudication](BENCHMARK_ADJUDICATION.md) supports three immediate priorities: prevent unsupported potential violations from appearing actionable, distinguish obligation and severity from finding correctness, and make offline tests independent of developer configuration. All changes below are proposals for review.
 
 ## Options and tradeoffs

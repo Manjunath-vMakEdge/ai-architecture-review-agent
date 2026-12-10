@@ -1,5 +1,7 @@
 # Security review workflow
 
+Schema v3 uses application-issued architecture, policy and requirement handles at the OpenAI boundary. Canonical source IDs remain in the result. The validator resolves only handles from the selected context of that call and independently checks exact excerpts, fields, policy and clause association, and scope. [Reference contract ADR](decisions/0011-review-scoped-reference-handles.md)
+
 The first application skill reviews synthetic architecture against Alder Point security, identity, networking and data-protection standards. Its versioned [skill package](../src/architecture_review_agent/skills/security/SKILL.md) includes developer instructions and scope. The Pydantic candidate contract supplies the provider schema. Python assembles context, owns the result and decides which candidates can be displayed.
 
 ## Run locally

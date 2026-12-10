@@ -156,6 +156,7 @@ class ModelExecution(DocumentRecord):
     status: ModelStatus
     candidate_json: str | None = None
     metadata: ReviewMetadata
+    reference_errors: tuple[tuple[int, "ValidationCode"], ...] = ()
 
 
 class ValidationCode(StrEnum):
@@ -179,6 +180,14 @@ class ValidationCode(StrEnum):
     REQUIREMENT_MISMATCH = "requirement_mismatch"
     OUT_OF_SCOPE = "out_of_scope"
     NO_CONFLICT = "no_conflict"
+    REFERENCE_MALFORMED = "reference_malformed"
+    REFERENCE_UNKNOWN = "reference_unknown"
+    REFERENCE_OUT_OF_SCOPE = "reference_out_of_scope"
+    REFERENCE_WRONG_KIND = "reference_wrong_kind"
+
+    @property
+    def structural_failure(self) -> bool:
+        return self in {self.INVALID_BATCH, self.INVALID_CANDIDATE, self.REFERENCE_MALFORMED}
 
 
 class DispositionReason(StrEnum):

@@ -1,5 +1,7 @@
 # Architecture
 
+The OpenAI adapter uses the [review-scoped reference registry](decisions/0011-review-scoped-reference-handles.md) to translate v3 wire references to canonical citations before the existing claim gate.
+
 ## Context and architectural style
 
 The proposed application is a modular monolith with ports and adapters. FastAPI and Streamlit are delivery mechanisms; Pydantic domain contracts and deterministic application services define behavior; parsing, retrieval, model, persistence, and telemetry implementations sit behind explicit ports.

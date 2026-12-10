@@ -2,16 +2,18 @@
 
 from time import monotonic
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import httpx
 from pydantic import BaseModel, ValidationError
 
+from architecture_review_agent.application.reference_handles import ReferenceRegistry, WireBatch
 from architecture_review_agent.domain.models import ReviewMetadata
 from architecture_review_agent.domain.security_review import (
-    CandidateBatch,
     ModelExecution,
     ModelReviewRequest,
     ModelStatus,
+    ValidationCode,
 )
 
 
@@ -73,21 +75,23 @@ class OpenAIReviewModel:
         request_id = None
         candidate_json = None
         status = ModelStatus.UNAVAILABLE
+        reference_errors: dict[int, ValidationCode] = {}
+        registry = ReferenceRegistry.build(request.evidence, uuid4().hex)
         data = {
             "model": self._model,
             "store": False,
             "input": [
                 {"role": "developer", "content": request.instructions},
-                {"role": "user", "content": request.evidence.model_dump_json()},
+                {"role": "user", "content": registry.packet(request.evidence)},
             ],
             "tools": [],
             "max_output_tokens": request.max_output_tokens,
             "text": {
                 "format": {
                     "type": "json_schema",
-                    "name": "security_candidates_v2",
+                    "name": "security_candidates_v3",
                     "strict": True,
-                    "schema": CandidateBatch.model_json_schema(),
+                    "schema": WireBatch.model_json_schema(),
                 }
             },
         }
@@ -138,7 +142,8 @@ class OpenAIReviewModel:
                             part.text for part in parts if part.type == "output_text" and part.text
                         ]
                         if len(texts) == 1:
-                            status, candidate_json = ModelStatus.SUCCESS, texts[0]
+                            status = ModelStatus.SUCCESS
+                            candidate_json, reference_errors = registry.normalize_response(texts[0])
                         else:
                             status = ModelStatus.INVALID_OUTPUT
         except httpx.TimeoutException:
@@ -158,6 +163,7 @@ class OpenAIReviewModel:
         return ModelExecution(
             status=status,
             candidate_json=candidate_json,
+            reference_errors=tuple(reference_errors.items()),
             metadata=ReviewMetadata(
                 provider="openai",
                 model=response.model if response else self._model,
