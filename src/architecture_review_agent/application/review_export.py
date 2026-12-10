@@ -36,6 +36,8 @@ def review_markdown(result: SecurityReviewResult) -> str:
             "",
             "References resolved. Semantic support requires human review.",
             "",
+            "Model explanation (unverified)",
+            "",
             literal(finding.explanation),
             "",
             "Recommendation",

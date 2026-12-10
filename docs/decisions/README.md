@@ -12,3 +12,5 @@ ADRs capture durable choices and their tradeoffs. Status values are Proposed, Ac
 | [0006](0006-immutable-document-snapshots.md) | Immutable snapshots and source-addressable block identity | Accepted |
 | [0007](0007-whole-policy-chunks-and-hybrid-ranking.md) | Whole-policy chunks and hybrid ranking | Accepted |
 | [0008](0008-security-candidate-boundary.md) | Security candidate generation and evidence validation | Accepted |
+| [0009](0009-claim-consistency-and-requirement-identity.md) | Claim consistency, requirement identity and severity separation | Accepted |
+| [0010](0010-evaluation-provenance.md) | Evaluation provenance | Accepted |

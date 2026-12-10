@@ -24,6 +24,7 @@ from architecture_review_agent.domain.security_review import (
     SecurityReviewResult,
     ValidationCode,
 )
+from architecture_review_agent.evaluation_provenance import run_provenance, source_provenance
 
 
 class Expected(DocumentRecord):
@@ -43,6 +44,33 @@ class Scenario(DocumentRecord):
 
 def ratio(a: int, b: int) -> float | None:
     return a / b if b else None
+
+
+def severity_agreement(cases: Sequence[tuple[Scenario, SecurityReviewResult]]) -> dict[str, object]:
+    """Legacy policy/classification matching, with severity scored independently."""
+    labeled = agreed = critical = critical_agreed = 0
+    for case, result in cases:
+        remaining = list(case.expected)
+        for finding in result.findings:
+            goal = next(
+                (goal for goal in remaining if goal.standard_id == finding.standard_id), None
+            )
+            if goal is None or finding.classification not in goal.acceptable_classifications:
+                continue
+            remaining.remove(goal)
+            if goal.severity is not None:
+                labeled += 1
+                agreed += goal.severity == finding.proposed_severity
+                if goal.severity == Severity.CRITICAL:
+                    critical += 1
+                    critical_agreed += finding.proposed_severity == Severity.CRITICAL
+    return {
+        "labeled_matches": labeled,
+        "exact_matches": agreed,
+        "rate": ratio(agreed, labeled),
+        "critical_labeled_matches": critical,
+        "critical_exact_matches": critical_agreed,
+    }
 
 
 def score(cases: Sequence[tuple[Scenario, SecurityReviewResult]]) -> dict[str, object]:
@@ -141,6 +169,7 @@ def main() -> None:
     cases = []
     latency_ms = []
     started_at = datetime.now(UTC)
+    source = source_provenance()
     for case in scenarios:
         text = case.architecture
         if case.variant == "long":
@@ -153,6 +182,10 @@ def main() -> None:
         latency_ms.append(int((monotonic() - start) * 1000))
         cases.append((case, result))
     report = score(cases)
+    report["severity_agreement"] = severity_agreement(cases)
+    report["provenance"] = run_provenance(
+        source, settings, data, [result for _, result in cases], started_at
+    )
     report["started_at_utc"] = started_at.isoformat()
     report["dataset_sha256"] = sha256(data).hexdigest()
     report["configured_model"] = settings.model_name

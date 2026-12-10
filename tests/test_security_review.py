@@ -77,25 +77,36 @@ def snapshot(*texts: str, warn: bool = False):
 
 def candidate(evidence: ReviewEvidence, policy_id="SYN-DP-001") -> dict[str, Any]:
     policy = next(item for item in evidence.policies if item.standard.standard_id == policy_id)
+    clause = next((item for item in evidence.requirements if item.standard_id == policy_id), None)
+    arch = {
+        "snapshot_id": evidence.snapshot_id,
+        "block_id": evidence.blocks[0].block_id,
+        "excerpt": evidence.blocks[0].text,
+    }
     return {
         "classification": "potential_violation",
         "severity": "high",
-        "architecture_evidence": [
-            {
-                "snapshot_id": evidence.snapshot_id,
-                "block_id": evidence.blocks[0].block_id,
-                "excerpt": evidence.blocks[0].text,
-            }
-        ],
+        "requirement_id": clause.requirement_id if clause else None,
+        "assessment": {
+            "applicability": "applicable",
+            "satisfaction": "not_satisfied",
+            "applicability_evidence": [arch.copy()],
+            "contradicting_evidence": [],
+            "exception_status": "not_applicable",
+            "exception_evidence": [arch.copy()],
+            "severity_rationale": "Restricted production storage is affected.",
+        },
+        "architecture_evidence": [arch],
         "policy_evidence": [
             {
                 "standard_id": policy_id,
                 "version": policy.standard.version,
                 "snapshot_id": policy.source.snapshot_id,
                 "block_id": policy.source.block_id,
-                "field": "requirement",
-                "excerpt": policy.standard.requirement,
+                "field": field,
+                "excerpt": getattr(policy.standard, field),
             }
+            for field in ("requirement", "applicability", "exceptions")
         ],
         "explanation": "The described storage conflicts with restricted-data encryption.",
         "recommendation": "Encrypt the database and backups and identify the key owner.",
@@ -167,13 +178,15 @@ def test_context_budgets_skip_whole_blocks_and_policies():
 @pytest.mark.parametrize(
     ("mutation", "code"),
     [
-        ("fake_arch", ValidationCode.INVALID_ARCHITECTURE),
-        ("fake_snapshot", ValidationCode.INVALID_ARCHITECTURE),
-        ("fake_quote", ValidationCode.INVALID_ARCHITECTURE),
-        ("fake_policy", ValidationCode.INVALID_POLICY),
-        ("fake_version", ValidationCode.INVALID_POLICY),
-        ("wrong_field", ValidationCode.INVALID_POLICY),
-        ("missing", ValidationCode.MISSING_VIOLATION_EVIDENCE),
+        ("fake_arch", ValidationCode.ARCHITECTURE_BLOCK_MISMATCH),
+        ("fake_snapshot", ValidationCode.ARCHITECTURE_SNAPSHOT_MISMATCH),
+        ("fake_quote", ValidationCode.ARCHITECTURE_EXCERPT_MISMATCH),
+        ("fake_policy", ValidationCode.POLICY_BLOCK_MISMATCH),
+        ("fake_version", ValidationCode.WRONG_POLICY_VERSION),
+        ("wrong_field", ValidationCode.POLICY_EXCERPT_MISMATCH),
+        ("wrong_requirement", ValidationCode.REQUIREMENT_MISMATCH),
+        ("unknown_policy", ValidationCode.UNKNOWN_POLICY_ID),
+        ("wrong_policy_snapshot", ValidationCode.POLICY_SNAPSHOT_MISMATCH),
         ("nonmandatory", ValidationCode.NONMANDATORY_VIOLATION),
         ("mixed", ValidationCode.MIXED_POLICIES),
         ("extra", ValidationCode.INVALID_CANDIDATE),
@@ -210,18 +223,108 @@ def test_candidate_rejection(mutation, code):
     elif mutation == "fake_policy":
         raw["policy_evidence"][0]["block_id"] = "a" * 64
     elif mutation == "fake_version":
-        raw["policy_evidence"][0]["version"] = "99"
+        for reference in raw["policy_evidence"]:
+            reference["version"] = "99"
+    elif mutation == "unknown_policy":
+        for reference in raw["policy_evidence"]:
+            reference["standard_id"] = "UNKNOWN"
+    elif mutation == "wrong_policy_snapshot":
+        raw["policy_evidence"][0]["snapshot_id"] = "a" * 64
     elif mutation == "wrong_field":
         raw["policy_evidence"][0]["field"] = "exceptions"
-    elif mutation == "missing":
-        raw["architecture_evidence"] = []
+    elif mutation == "wrong_requirement":
+        raw["requirement_id"] = "SYN-DP-001.nonexistent"
     elif mutation == "mixed":
-        raw["policy_evidence"] += candidate(evidence, "SYN-SEC-001")["policy_evidence"]
+        raw["policy_evidence"] += candidate(evidence, "SYN-SEC-001")["policy_evidence"][:1]
     elif mutation == "extra":
         raw["review_id"] = "invented"
     findings, outcomes = validate_candidates(json.dumps({"findings": [raw]}), evidence)
     assert not findings
     assert outcomes[0].code == code
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "reason"),
+    [
+        ("applicability", "unknown", "applicability_unestablished"),
+        ("applicability_evidence", [], "applicability_unestablished"),
+        ("exception_status", "approval_or_scope_uncertain", "exception_uncertain"),
+        ("exception_status", "insufficient_evidence", "exception_uncertain"),
+        ("exception_evidence", [], "exception_uncertain"),
+        ("satisfaction", "documentation_gap", "control_state_unestablished"),
+        ("satisfaction", "conflicting", "contradicting_evidence"),
+    ],
+)
+def test_unresolved_violation_becomes_clarification(field, value, reason):
+    evidence = build_security_service(Settings()).prepare(snapshot(TEXT)).evidence
+    raw = candidate(evidence)
+    raw["assessment"][field] = value
+    (finding,), (outcome,) = validate_candidates(json.dumps({"findings": [raw]}), evidence)
+    assert finding.classification == "missing_information"
+    assert outcome.original_classification == "potential_violation"
+    assert outcome.final_classification == "missing_information"
+    assert reason in outcome.disposition_reasons
+    assert finding.proposed_severity == "high"
+    assert finding.severity_consistency == "elevated_information_request"
+
+
+def test_conflicting_citations_and_unsupported_claim_cannot_pass_gate():
+    evidence = (
+        build_security_service(Settings())
+        .prepare(snapshot(TEXT, "The backup inventory says all backups are encrypted."))
+        .evidence
+    )
+    raw = candidate(evidence)
+    raw["architecture_evidence"] = []
+    raw["assessment"]["contradicting_evidence"] = [
+        {
+            "snapshot_id": evidence.snapshot_id,
+            "block_id": evidence.blocks[1].block_id,
+            "excerpt": evidence.blocks[1].text,
+        }
+    ]
+    (finding,), (outcome,) = validate_candidates(json.dumps({"findings": [raw]}), evidence)
+    assert finding.classification == "missing_information"
+    assert set(outcome.disposition_reasons) == {"contradicting_evidence", "missing_support"}
+
+
+def test_vendor_exception_with_evidence_suppresses_unsupported_violation():
+    evidence = (
+        build_security_service(Settings())
+        .prepare(
+            snapshot(
+                "Production vendor integration has an approved rotation and scoped credential plan."
+            )
+        )
+        .evidence
+    )
+    raw = candidate(evidence, "SYN-IAM-002")
+    raw["assessment"]["exception_status"] = "conditions_appear_satisfied"
+    findings, (outcome,) = validate_candidates(json.dumps({"findings": [raw]}), evidence)
+    assert not findings and outcome.code == ValidationCode.NO_CONFLICT
+    raw["assessment"]["exception_evidence"] = []
+    (finding,), _ = validate_candidates(json.dumps({"findings": [raw]}), evidence)
+    assert finding.classification == "missing_information"
+
+
+def test_distinct_requirements_with_same_policy_and_evidence_survive():
+    evidence = (
+        build_security_service(Settings())
+        .prepare(
+            snapshot(
+                "Production restricted backups are unencrypted and key ownership is unassigned."
+            )
+        )
+        .evidence
+    )
+    first = candidate(evidence)
+    second = {**first, "requirement_id": "SYN-DP-001.key-ownership"}
+    findings, outcomes = validate_candidates(json.dumps({"findings": [first, second]}), evidence)
+    assert len(findings) == len(outcomes) == 2
+    assert {item.requirement_id for item in findings} == {
+        "SYN-DP-001.encryption",
+        "SYN-DP-001.key-ownership",
+    }
 
 
 def test_deduplication_and_missing_information():
@@ -416,4 +519,11 @@ def test_evaluation_subset_and_explicit_result_export(monkeypatch, capsys):
     report = json.loads(capsys.readouterr().out)
     assert report["scenarios"] == 1 and report["cases"][0]["id"] == "plain-db"
     assert report["started_at_utc"].endswith("+00:00")
+    provenance = report["provenance"]
+    assert provenance["dataset_sha256"] == sha256(DATASET.read_bytes()).hexdigest()
+    assert provenance["git_commit"] and provenance["lockfile_sha256"]
+    assert len(provenance["runtime_configuration_sha256"]) == 64
+    assert provenance["skills"][0]["schema_version"] == "2"
+    assert provenance["returned_models"] == ["controlled"]
+    assert report["severity_agreement"]["exact_matches"] == 1
     assert report["review_results"][0]["result"]["findings"][0]["standard_id"] == "SYN-DP-001"

@@ -88,9 +88,12 @@ gate completed for the approved live baseline. The baseline remains frozen for c
   reconcile automated scores, and review proposed dispositions, source provenance and the
   [quality improvement plan](QUALITY_IMPROVEMENT_PLAN.md). Authorize any label or implementation
   change separately.
-- **3.2B, after review:** Implement the smallest approved changes and test isolation, then compare
-  results against frozen v1 and an independently adjudicated held-out dataset. Agree on thresholds
-  before opening held-out results. Milestone 4 remains on hold pending those results.
+- **3.2B, offline implementation:** Implement schema v2, deterministic claim consistency,
+  a scoped obligation pilot, severity separation, sanitized diagnostics, evaluation provenance and
+  offline test isolation. Preserve historical v1 labels, retrieval configuration and export.
+- **3.2C, after architectural approval:** Pin source, model and runtime; agree on thresholds and
+  evaluate against frozen v1 and an independently adjudicated held-out dataset. Milestone 4
+  remains on hold pending comparative results.
 
 ## Milestone 4 — full deterministic skill suite
 

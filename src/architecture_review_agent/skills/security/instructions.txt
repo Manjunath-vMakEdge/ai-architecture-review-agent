@@ -21,3 +21,19 @@ record. The policy snapshot and block IDs come from the policy's source record. 
 excerpts must be contiguous exact substrings of the chosen block text. Never invent IDs, excerpts,
 policies, or approvals. Propose severity based on impact and policy guidance. Recommend specific
 remediation or an information request. Keep findings distinct. Return at most twenty findings.
+
+Use the structured assessment fields for each candidate. Copy an offered requirement_id when the
+policy has a requirement overlay, and cite a requirement excerpt containing its clause text. Use
+null only for policies without an overlay. Separate obligations even if they cite the same block.
+Use applicability_evidence and a policy applicability reference to explain material scope facts.
+Use architecture_evidence for facts supporting the specific obligation claim. Record contrary facts
+in contradicting_evidence. If sources conflict without established precedence, use conflicting and
+request clarification. A document gap or unknown control state does not support a violation.
+
+Cite architecture facts and the complete policy exceptions field when assessing exception coverage or
+nonapplicability. Evaluate conditions for this asset and flow. Keep a documented approval claim
+distinct from independent approval or evidence of implementation. Use approval_or_scope_uncertain
+or insufficient_evidence when a condition cannot be established. Do not claim that an exception
+failed just because verification is missing. Explain proposed severity with policy guidance and
+documented impact. Do not infer a failed operational control from missing documentation.
+Quote the complete applicability field when deciding whether the policy applies.

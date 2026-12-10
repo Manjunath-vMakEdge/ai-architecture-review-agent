@@ -64,9 +64,55 @@ class PolicyCitation(DocumentRecord):
     excerpt: Excerpt
 
 
+class Applicability(StrEnum):
+    APPLICABLE = "applicable"
+    NOT_APPLICABLE = "not_applicable"
+    UNKNOWN = "unknown"
+
+
+class Satisfaction(StrEnum):
+    SATISFIED = "satisfied"
+    NOT_SATISFIED = "not_satisfied"
+    DOCUMENTATION_GAP = "documentation_gap"
+    CONFLICTING = "conflicting"
+    UNKNOWN = "unknown"
+
+
+class ExceptionStatus(StrEnum):
+    NOT_APPLICABLE = "not_applicable"
+    CONDITIONS_APPEAR_SATISFIED = "conditions_appear_satisfied"
+    APPROVAL_OR_SCOPE_UNCERTAIN = "approval_or_scope_uncertain"
+    INSUFFICIENT_EVIDENCE = "insufficient_evidence"
+
+
+class SeverityConsistency(StrEnum):
+    HUMAN_ASSESSMENT_REQUIRED = "human_assessment_required"
+    UNCERTAIN_CONTROL_STATE = "uncertain_control_state"
+    ELEVATED_INFORMATION_REQUEST = "elevated_information_request"
+
+
+class ClaimAssessment(DocumentRecord):
+    applicability: Applicability
+    satisfaction: Satisfaction
+    applicability_evidence: tuple[ArchitectureCitation, ...] = Field(max_length=5)
+    contradicting_evidence: tuple[ArchitectureCitation, ...] = Field(max_length=5)
+    exception_status: ExceptionStatus
+    exception_evidence: tuple[ArchitectureCitation, ...] = Field(max_length=5)
+    severity_rationale: Prose
+
+
+class RequirementClause(DocumentRecord):
+    requirement_id: str
+    standard_id: str
+    standard_version: str
+    text: str
+
+
 class CandidateFinding(DocumentRecord):
     classification: Classification
     severity: Severity
+    requirement_id: str | None
+    assessment: ClaimAssessment
     architecture_evidence: tuple[ArchitectureCitation, ...] = Field(max_length=5)
     policy_evidence: tuple[PolicyCitation, ...] = Field(min_length=1, max_length=5)
     explanation: Prose
@@ -96,6 +142,7 @@ class ReviewEvidence(DocumentRecord):
     blocks: tuple[ContentBlock, ...]
     policies: tuple[PolicyChunk, ...]
     warnings: tuple[ExtractionWarning, ...]
+    requirements: tuple[RequirementClause, ...] = ()
 
 
 class ModelReviewRequest(DocumentRecord):
@@ -121,12 +168,34 @@ class ValidationCode(StrEnum):
     MISSING_VIOLATION_EVIDENCE = "missing_violation_evidence"
     NONMANDATORY_VIOLATION = "nonmandatory_violation"
     DUPLICATE = "duplicate"
+    UNKNOWN_POLICY_ID = "unknown_policy_id"
+    WRONG_POLICY_VERSION = "wrong_policy_version"
+    ARCHITECTURE_SNAPSHOT_MISMATCH = "architecture_snapshot_mismatch"
+    ARCHITECTURE_BLOCK_MISMATCH = "architecture_block_mismatch"
+    ARCHITECTURE_EXCERPT_MISMATCH = "architecture_excerpt_mismatch"
+    POLICY_SNAPSHOT_MISMATCH = "policy_snapshot_mismatch"
+    POLICY_BLOCK_MISMATCH = "policy_block_mismatch"
+    POLICY_EXCERPT_MISMATCH = "policy_excerpt_mismatch"
+    REQUIREMENT_MISMATCH = "requirement_mismatch"
+    OUT_OF_SCOPE = "out_of_scope"
+    NO_CONFLICT = "no_conflict"
+
+
+class DispositionReason(StrEnum):
+    CONTRADICTING_EVIDENCE = "contradicting_evidence"
+    APPLICABILITY_UNESTABLISHED = "applicability_unestablished"
+    EXCEPTION_UNCERTAIN = "exception_uncertain"
+    CONTROL_STATE_UNESTABLISHED = "control_state_unestablished"
+    MISSING_SUPPORT = "missing_support"
 
 
 class ValidationOutcome(DocumentRecord):
     candidate_number: int
     code: ValidationCode
     references_valid: bool | None = None
+    original_classification: Classification | None = None
+    final_classification: Classification | None = None
+    disposition_reasons: tuple[DispositionReason, ...] = ()
 
 
 class SemanticSupport(StrEnum):
@@ -146,6 +215,12 @@ class ValidatedFinding(DocumentRecord):
     semantic_support: SemanticSupport = SemanticSupport.HUMAN_REVIEW_REQUIRED
     explanation: str
     recommendation: str
+    original_classification: Classification | None = None
+    requirement_id: str | None = None
+    assessment: ClaimAssessment | None = None
+    disposition_reasons: tuple[DispositionReason, ...] = ()
+    policy_severity_guidance: str | None = None
+    severity_consistency: SeverityConsistency | None = None
 
 
 class PreparedReview(DocumentRecord):

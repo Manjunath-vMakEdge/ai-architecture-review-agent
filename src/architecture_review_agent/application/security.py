@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from hashlib import sha256
 from uuid import uuid4
 
+from architecture_review_agent.application.requirement_clauses import clauses_for
 from architecture_review_agent.application.retrieve import RetrievalService
 from architecture_review_agent.application.validate_findings import validate_candidates
 from architecture_review_agent.domain.documents import DocumentRecord, DocumentSnapshot
@@ -95,7 +96,8 @@ class SecurityReviewService:
             snapshot_id=snapshot.snapshot_id, blocks=(), policies=(), warnings=()
         )
         # Bound the serialized messages, including escaped instruction content.
-        available = self._budget.max_input_bytes - len(json.dumps(self._instructions).encode())
+        instruction_bytes = len(json.dumps(self._instructions).encode())
+        available = self._budget.max_input_bytes - instruction_bytes
         for warning in snapshot.warnings:
             proposed = evidence.model_copy(update={"warnings": (*evidence.warnings, warning)})
             if evidence_size(proposed) <= available:
@@ -107,12 +109,20 @@ class SecurityReviewService:
         choices.update((hit.chunk.chunk_id, hit.chunk) for hit in retrieved.hits)
         chosen_ids: set[str] = set()
         # Reserve room for architecture when possible. Never split a policy or block.
-        policy_budget = available // 2 if snapshot.blocks else available
+        policy_budget = (
+            min(available, self._budget.max_input_bytes // 2) if snapshot.blocks else available
+        )
         for chunk in choices.values():
-            proposed = evidence.model_copy(update={"policies": (*evidence.policies, chunk)})
+            proposed = evidence.model_copy(
+                update={
+                    "policies": (*evidence.policies, chunk),
+                    "requirements": (*evidence.requirements, *clauses_for(chunk)),
+                }
+            )
             if (
                 len(evidence.policies) < self._budget.max_policies
-                and evidence_size(proposed) <= policy_budget
+                and evidence_size(proposed) <= available
+                and evidence_size(proposed.model_copy(update={"requirements": ()})) <= policy_budget
             ):
                 evidence = proposed
                 chosen_ids.add(chunk.chunk_id)

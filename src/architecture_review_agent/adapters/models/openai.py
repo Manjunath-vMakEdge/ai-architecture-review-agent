@@ -85,7 +85,7 @@ class OpenAIReviewModel:
             "text": {
                 "format": {
                     "type": "json_schema",
-                    "name": "security_candidates",
+                    "name": "security_candidates_v2",
                     "strict": True,
                     "schema": CandidateBatch.model_json_schema(),
                 }

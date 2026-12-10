@@ -97,7 +97,7 @@ if snapshot := st.session_state.get("snapshot"):
             with st.expander(
                 f"{finding.classification} · {finding.proposed_severity} · {finding.standard_id}"
             ):
-                st.text(finding.explanation)
+                st.text(f"Model explanation (unverified): {finding.explanation}")
                 st.text(finding.recommendation)
                 st.json(finding.model_dump(mode="json", exclude={"explanation", "recommendation"}))
         with st.expander("Evidence validation results"):

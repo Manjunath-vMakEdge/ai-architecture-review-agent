@@ -27,6 +27,8 @@ The benchmark, prompt and composition hashes agree with the record taken during 
 
 Use the same v1 fixture and scorer to replay the baseline or compare a later run. Report any changes in model snapshot, application commit and dirty state, lockfile, corpus, skill hashes, scope, budgets and prices. Capture those fields at execution time and archive a fresh report under a distinct run ID. Do not overwrite the frozen export. This review recomputed all 17 score fields offline from the original results and gold labels.
 
+The reviewed source was subsequently committed and tagged `milestone-3.2a-source-baseline` at `abf34e29bdfbb719c363de19d696455b5901841ba4587702912e23610cf7aeaa`. This is the 3.2B development base, with the historical attribution caveat above.
+
 ## Scenario and finding decisions
 
 All 17 scenarios selected the same 14 v1.0.0 policies: SYN-SEC-001 through 004, SYN-IAM-001 through 003, SYN-NET-001 through 003, and SYN-DP-001 through 004. The [canonical policy source](../src/architecture_review_agent/corpus/alder-point-v1.jsonl) supplies the line references below. Architecture pointers are to the benchmark's generated Markdown input. Ordinary scenarios have one covered block on line 1. Evidence summaries below paraphrase the sources. Full excerpts for retained findings remain in the export. `PV` means potential violation and `MI` means missing information. A dash in expected severity means v1 supplied no severity label. These are proposed dispositions for architectural review.
