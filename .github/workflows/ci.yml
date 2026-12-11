@@ -17,7 +17,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify checkout integrity
+        shell: bash
+        run: |
+          object_format="$(git rev-parse --show-object-format)"
+          checked_out_sha="$(git rev-parse HEAD)"
+          printf 'Git object format: %s\nChecked out: %s\nEvent SHA: %s\n' \
+            "$object_format" "$checked_out_sha" "$GITHUB_SHA"
+          test "$object_format" = sha256
+          test "$checked_out_sha" = "$GITHUB_SHA"
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.11.31"
