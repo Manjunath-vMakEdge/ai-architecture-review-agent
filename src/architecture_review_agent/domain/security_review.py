@@ -207,6 +207,7 @@ class ValidationStage(StrEnum):
 
 class DecisionReason(StrEnum):
     RETAINED_AS_PROPOSED = "retained_as_proposed"
+    UNRESOLVED_EVIDENCE_ROLE_CONFLICT = "unresolved_evidence_role_conflict"
     CLARIFICATION_REQUIRED = "clarification_required"
     POLICY_NOT_APPLICABLE = "policy_not_applicable"
     EXCEPTION_APPEARS_SATISFIED = "exception_appears_satisfied"
@@ -216,6 +217,7 @@ class DecisionReason(StrEnum):
 
 
 class AssessmentInconsistency(StrEnum):
+    IDENTICAL_EVIDENCE_IN_OPPOSING_ROLES = "identical_evidence_in_opposing_roles"
     VIOLATION_WITH_SATISFIED_REQUIREMENT = "violation_with_satisfied_requirement"
     VIOLATION_WITH_INAPPLICABLE_POLICY = "violation_with_inapplicable_policy"
     VIOLATION_WITH_SATISFIED_EXCEPTION = "violation_with_satisfied_exception"
@@ -229,6 +231,7 @@ class DispositionDiagnostic(DocumentRecord):
     satisfaction: Satisfaction
     exception_status: ExceptionStatus
     has_contradicting_evidence: bool
+    has_distinct_contrary_evidence: bool | None = None
     proposed_severity: Severity
     reason: DecisionReason
     inconsistencies: tuple[AssessmentInconsistency, ...] = ()
@@ -270,6 +273,7 @@ class ValidatedFinding(DocumentRecord):
     requirement_id: str | None = None
     assessment: ClaimAssessment | None = None
     disposition_reasons: tuple[DispositionReason, ...] = ()
+    evidence_role_conflict: AssessmentInconsistency | None = None
     policy_severity_guidance: str | None = None
     severity_consistency: SeverityConsistency | None = None
 

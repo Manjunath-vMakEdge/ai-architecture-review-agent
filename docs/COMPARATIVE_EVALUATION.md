@@ -1,5 +1,58 @@
 # Milestone 3.2C comparative evaluation
 
+## Evidence-role consistency correction (offline)
+
+The authorized 3.2C.3 live Birch Ledger smoke **failed**. The model detected the encryption
+violation and cited the same canonical plaintext excerpt in opposing roles. The then-current
+rule treated any reported contrary reference as sufficient for clarification. That result and
+its original spending record are preserved below. This correction was verified offline only.
+
+| Evidence or assessment | Previous behavior | Revised behavior |
+| --- | --- | --- |
+| The same validated snapshot, block and exact excerpt occur in both supporting and contrary roles. No other assessment calls for clarification. | A nonempty contrary list triggered clarification, even if every contrary citation duplicated support. | Record `identical_evidence_in_opposing_roles`. An otherwise eligible proposed violation stays visible as a potential violation with `unresolved_evidence_role_conflict` and `human_review_required`. |
+| A contrary citation is distinct from all supporting citations, including a different excerpt in the same block, or the assessment explicitly reports `conflicting`. | Clarification. | Clarification remains. If duplicate-role citations also exist, record both signals. |
+| Scope or exception remains uncertain, or other support is missing. | Existing clarification or rejection rules apply. | The same rules apply. Duplicate roles cannot establish scope, non-satisfaction or exception status. |
+| A citation fails canonically, including a forged excerpt. | Reject before disposition. | Reject before role detection and disposition. |
+
+Comparison is candidate-local and exact: `(snapshot_id, block_id, excerpt)`. Both original
+assignments remain in retained findings without edits. The diagnostic preserves the original
+classification and reported contrary-evidence presence, and separately records whether any
+contrary citation is distinct from the supporting set. It reveals neither rejected prose
+nor raw handles. A distinct excerpt is only a distinct *citation*, not proof of contradictory
+facts. Overlapping substrings, different blocks and paraphrases are not normalized or
+inferred to be semantically equivalent. The application does not decide which role is correct.
+
+Controlled v4 Birch Ledger responses exercise the exact overlap as well as separate
+encryption, key-ownership and key-rotation obligations. Unrelated network fixtures cover
+different excerpts in the same block, a different block, mixed roles, explicit conflicting
+assessments, missing applicability, uncertain exceptions and fabricated text. Those tests
+exercise the implementation, not live model quality.
+
+Offline quality gates passed: default pytest **348 passed, one optional Chroma skip,
+90.56% coverage** with the existing Starlette warning; semantic extra **349 passed,
+92.87% coverage**. Ruff lint and format, mypy, lockfile, and whitespace checks passed.
+Historical score replay reproduced every original metric, and all five historical smoke
+exports remained readable.
+
+### Proposed development-benchmark execution gate
+
+For a future approved run, verify that an eligible case can complete provider execution and
+strict schema parsing, resolve current-request references, validate canonical citations and
+produce observable dispositions for every candidate. Use these checks to establish technical
+eligibility without requiring perfect classification on one fixture. A valid empty response
+can still reveal a detection miss. Preserve reference or citation failures as explicit run
+outcomes and report their denominators; they do not disappear from the benchmark. Known
+ingestion-ineligible cases remain visible without a provider call. Keep the original semantic
+smoke gate and its historical failures separate from this proposal.
+
+For comparison, report role-assignment errors apart from citation integrity, detection,
+classification agreement, application disposition and severity agreement. The runner exports
+additive candidate/finding role counts alongside the unchanged historical automated matcher.
+A match is not human adjudication. In adjudication, compare the original proposal, application
+category and final human decision separately; unresolved visible candidates must not be
+counted as semantically correct without an independent evidence review. No benchmark or
+additional live call ran. Cumulative estimated spending remains **$0.05981625**.
+
 ## 3.2C.3 disposition reliability
 
 The [offline decision report](DISPOSITION_RELIABILITY.md) distinguishes the two historical
@@ -7,6 +60,74 @@ The [offline decision report](DISPOSITION_RELIABILITY.md) distinguishes the two 
 both paths and the documented encryption conflict with controlled v4 responses. The historical
 candidate cannot be reconstructed. Disposition behavior and historical results are preserved.
 No provider calls were made. Estimated spend remains **$0.05005275**.
+
+### Authorized post-approval Birch Ledger smoke
+
+**Gate failed at classification.** Exactly one provider review ran on December 10, 2026 at
+8:31 p.m. America/Detroit (December 11 at `01:31:03.311271 UTC`). The model identified the
+explicit encryption conflict, and the application retained it as `missing_information`.
+The provider and review lifecycle reported `success` and `completed` respectively. The
+primary gate separately required a retained `potential_violation`.
+
+| Candidate | Validated policy v1.0.0 / requirement | Original | Applicability | Satisfaction | Exception | Contrary evidence present | Proposed severity | Inconsistency |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | SYN-DP-001 / SYN-DP-001.encryption | potential_violation | applicable | not_satisfied | not_applicable | Yes | high | decisive_state_with_contrary_evidence |
+| 2 | SYN-DP-001 / SYN-DP-001.key-ownership | potential_violation | applicable | not_satisfied | not_applicable | Yes | high | decisive_state_with_contrary_evidence |
+| 3 | SYN-DP-001 / SYN-DP-001.key-rotation | potential_violation | applicable | not_satisfied | not_applicable | Yes | high | decisive_state_with_contrary_evidence |
+
+| Candidate | Strict parsing, handle resolution, canonical citations | Final disposition | Specific reason / contributing reason |
+| --- | --- | --- | --- |
+| 1 | Passed all three | Retained as missing_information | clarification_required / contradicting_evidence |
+| 2 | Passed all three | Retained as missing_information | clarification_required / contradicting_evidence |
+| 3 | Passed all three | Retained as missing_information | clarification_required / contradicting_evidence |
+
+All three outcomes were `accepted_for_human_review`, with `references_valid=true`.
+No candidate was suppressed or rejected.
+
+**Semantic audit.** Candidate 1 quotes fixture line 3, which states that production stores
+restricted customer records and that the database and its backups are stored unencrypted.
+SYN-DP-001 v1.0.0, corpus line 11, requires approved-key encryption at rest for restricted
+datasets and backups. Its scratch exception is limited to temporary scratch data made solely
+from unrestricted synthetic inputs. The facts support applicability, non-satisfaction,
+exception nonapplicability, and high severity. The same plaintext statement, from the same
+canonical block, appeared in both supporting and contradicting evidence. It supports the
+claim and does not indicate encryption or a conflicting control state. This is a confirmed
+model evidence-role assessment error. The application followed its documented rule for a
+nonempty contrary-evidence list, exposing a limitation of that rule. The evidence does not
+show a missing encryption candidate, incorrect scope/satisfaction/exception enum for that
+candidate, citation failure, or unexpected execution of the disposition rule.
+
+Candidates 2 and 3 stayed separate. Fixture line 5 explicitly says the design does not
+identify the key owner. The snapshot omits the rotation schedule; the line 5 citation
+does not establish that operational rotation is absent. Neither citation contradicts its
+documentation concern. Missing information is a defensible final category for these
+claims. Medium is better supported than high on the documented facts alone; additional
+impact evidence could change that assessment.
+
+**Provenance and spend.** The input ran from clean commit
+`5db59032c23333f227e5961b429155fa8c7c78e2ba93250a19ad4a34738a8b13` on
+`codex/milestone-3.2c3-disposition-observability`, with explicit execution consent.
+Requested and returned model: `gpt-5.4-mini-2026-03-17`. Skill 4.0.0, schema 4,
+instruction digest, fixture, lockfile, corpus, snapshot, three covered blocks, 14 selected
+policies, BM25 ranking and budgets matched the v4 smoke below. Runtime configuration SHA-256:
+`b4994c560683c27f79d26904bf5c80c98d0d220d814cae9f71f963ad9494a955`.
+Model latency was **9,491 ms**; orchestration excluding ingestion and preflight was **9,495 ms**.
+Reported usage was **4,078 input / 1,490 output tokens**. At the existing configured rates,
+estimated cost was **$0.00976350**, bringing the carry-forward **$0.05005275** to **$0.05981625**
+of the $3 cap. No retries, regression calls or held-out calls ran.
+
+The ignored local export `artifacts/m32c-disposition-smoke/smoke.json` has SHA-256
+`58c05f8ddae19fbd81aa2ae5a6922de399f31e14df6ffdec08426697825edc4c`. A separate local audit
+of synthetic, source-valid excerpts is in `synthetic-citation-audit.json`, SHA-256
+`5a82cb6226c3a0ab757a26e5bb38903a2d79d4e8234cde5762c7db171d7fabbe`.
+
+**Recommendation for architectural review.** Approve an offline regression fixture for
+the same exact canonical span in supporting and contradicting roles. Decide whether to
+surface an explicit evidence-role conflict for human adjudication or whether a demonstrably
+duplicate span should be excluded from genuine-conflict handling. Preserve clarification
+for distinct contradictory statements and preserve fail-closed citation checks. Do not
+infer semantic contradiction from role placement alone. Keep additional live runs, the
+regression, held-out comparison, and Milestone 4 on hold.
 
 ## 3.2C.2 constrained reference selection
 

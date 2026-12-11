@@ -701,7 +701,8 @@ def test_disposition_matrix(
     )
 
 
-def test_birch_ledger_controlled_v4_provider_reproduction():
+@pytest.mark.parametrize("duplicate_roles", [False, True])
+def test_birch_ledger_controlled_v4_provider_reproduction(duplicate_roles):
     data = DATASET.with_name("security-review-example.md").read_bytes()
     # Only case F uses the additional contradictory statement.
     data += b"\n\nThe backup register says the same database and backups are encrypted.\n"
@@ -754,7 +755,13 @@ def test_birch_ledger_controlled_v4_provider_reproduction():
                             3: "satisfied",
                         }.get(index, "not_satisfied"),
                         "applicability_evidence": [storage],
-                        "contradicting_evidence": [contrary] if index == 5 else [],
+                        "contradicting_evidence": (
+                            [contrary]
+                            if index == 5
+                            else [gap if index in {1, 2} else storage]
+                            if duplicate_roles
+                            else []
+                        ),
                         "exception_status": "conditions_appear_satisfied"
                         if index == 4
                         else "not_applicable",
@@ -801,7 +808,11 @@ def test_birch_ledger_controlled_v4_provider_reproduction():
     assert [
         (v.candidate_number, v.references_valid, v.disposition.reason) for v in result.validation
     ] == [
-        (1, True, "retained_as_proposed"),
+        (
+            1,
+            True,
+            "unresolved_evidence_role_conflict" if duplicate_roles else "retained_as_proposed",
+        ),
         (2, True, "retained_as_proposed"),
         (3, True, "retained_as_proposed"),
         (4, True, "requirement_reported_satisfied"),
@@ -814,12 +825,21 @@ def test_birch_ledger_controlled_v4_provider_reproduction():
         ("SYN-DP-001.key-rotation", "missing_information"),
         ("SYN-DP-001.encryption", "missing_information"),
     ]
-    assert result.validation[3].disposition.inconsistencies == (
-        "violation_with_satisfied_requirement",
+    assert (
+        "violation_with_satisfied_requirement" in result.validation[3].disposition.inconsistencies
     )
-    assert result.validation[4].disposition.inconsistencies == (
-        "violation_with_satisfied_exception",
-    )
+    assert "violation_with_satisfied_exception" in result.validation[4].disposition.inconsistencies
+    if duplicate_roles:
+        for index in range(3):
+            finding = result.findings[index]
+            diagnostic = result.validation[index].disposition
+            assert diagnostic.has_contradicting_evidence
+            assert diagnostic.has_distinct_contrary_evidence is False
+            assert finding.evidence_role_conflict == "identical_evidence_in_opposing_roles"
+            assert finding.architecture_evidence == finding.assessment.contradicting_evidence
+            assert finding.original_classification == finding.classification
+            assert finding.semantic_support == "human_review_required"
+        assert "same citation to opposing roles" in review_markdown(result)
     for outcome in result.validation:
         safe = outcome.model_dump_json()
         assert not any(
@@ -830,6 +850,71 @@ def test_birch_ledger_controlled_v4_provider_reproduction():
                 "fixture-only",
             )
         )
+
+
+@pytest.mark.parametrize(
+    ("variant", "expected", "overlap", "distinct", "reason"),
+    [
+        ("identical", "potential_violation", True, False, None),
+        ("same_block_distinct", "missing_information", False, True, "contradicting_evidence"),
+        ("other_block", "missing_information", False, True, "contradicting_evidence"),
+        ("mixed", "missing_information", True, True, "contradicting_evidence"),
+        ("explicit_conflict", "missing_information", True, False, "contradicting_evidence"),
+        ("scope_gap", "missing_information", True, False, "applicability_unestablished"),
+        ("uncertain_exception", "missing_information", True, False, "exception_uncertain"),
+        ("forged", None, False, False, None),
+    ],
+)
+def test_opposing_roles_for_network_policy(variant, expected, overlap, distinct, reason):
+    supporting = "The production datastore is directly public without a gateway."
+    contrary = "The datastore is reachable only through an approved private route."
+    evidence = (
+        build_security_service(Settings())
+        .prepare(snapshot(f"{supporting} {contrary}", contrary))
+        .evidence
+    )
+    raw = candidate(evidence, "SYN-NET-001")
+    support = {**raw["architecture_evidence"][0], "excerpt": supporting}
+    other = {
+        "snapshot_id": evidence.snapshot_id,
+        "block_id": evidence.blocks[1].block_id,
+        "excerpt": contrary,
+    }
+    raw["architecture_evidence"] = [support]
+    a = raw["assessment"]
+    a["contradicting_evidence"] = [support]
+    if variant == "same_block_distinct":
+        a["contradicting_evidence"] = [{**support, "excerpt": contrary}]
+    elif variant == "other_block":
+        a["contradicting_evidence"] = [other]
+    elif variant == "mixed":
+        a["contradicting_evidence"].append(other)
+    elif variant == "explicit_conflict":
+        a["satisfaction"] = "conflicting"
+    elif variant == "scope_gap":
+        a["applicability_evidence"] = []
+    elif variant == "uncertain_exception":
+        a["exception_status"] = "approval_or_scope_uncertain"
+    elif variant == "forged":
+        a["contradicting_evidence"].append({**other, "excerpt": "Forged architecture claim."})
+    findings, (outcome,) = validate_candidates(json.dumps({"findings": [raw]}), evidence)
+    if expected is None:
+        assert not findings and outcome.code == ValidationCode.ARCHITECTURE_EXCERPT_MISMATCH
+        assert outcome.disposition is None and outcome.references_valid is False
+        return
+    (finding,) = findings
+    assert outcome.references_valid is True
+    assert outcome.final_classification == expected
+    assert outcome.disposition.has_distinct_contrary_evidence is distinct
+    assert bool(finding.evidence_role_conflict) is overlap
+    assert finding.original_classification == "potential_violation"
+    assert finding.semantic_support == "human_review_required"
+    assert [ref.model_dump(mode="json") for ref in finding.architecture_evidence] == [support]
+    assert [ref.model_dump(mode="json") for ref in finding.assessment.contradicting_evidence] == (
+        a["contradicting_evidence"]
+    )
+    if reason:
+        assert reason in outcome.disposition_reasons
 
 
 @pytest.mark.parametrize(

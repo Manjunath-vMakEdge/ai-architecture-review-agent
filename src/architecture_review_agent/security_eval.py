@@ -181,6 +181,21 @@ def main() -> None:
         latency_ms.append(int((monotonic() - start) * 1000))
         cases.append((case, result))
     report = score(cases)
+    # Keep role assignment and application visibility separate from historical gold matching.
+    report["evidence_role_assignment"] = {
+        "candidates_with_identical_evidence_in_opposing_roles": sum(
+            row.disposition is not None
+            and "identical_evidence_in_opposing_roles" in row.disposition.inconsistencies
+            for _, result in cases
+            for row in result.validation
+        ),
+        "retained_with_unresolved_role_conflict": sum(
+            finding.evidence_role_conflict is not None
+            for _, result in cases
+            for finding in result.findings
+        ),
+        "semantic_correctness": "requires_independent_human_adjudication",
+    }
     report["severity_agreement"] = severity_agreement(cases)
     report["provenance"] = run_provenance(
         source, settings, data, [result for _, result in cases], started_at

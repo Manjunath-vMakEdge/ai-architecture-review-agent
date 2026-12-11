@@ -9,6 +9,7 @@ from architecture_review_agent.application.ingest import digest
 from architecture_review_agent.domain.models import Severity
 from architecture_review_agent.domain.security_review import (
     Applicability,
+    ArchitectureCitation,
     AssessmentInconsistency,
     CandidateFinding,
     Classification,
@@ -82,6 +83,8 @@ def _reference_error(
 def _disposition(
     c: CandidateFinding,
     policy: PolicyChunk,
+    *,
+    has_distinct_contrary_evidence: bool,
 ) -> tuple[ValidationCode, DecisionReason, tuple[DispositionReason, ...]]:
     a = c.assessment
     fields = {ref.field for ref in c.policy_evidence}
@@ -89,7 +92,7 @@ def _disposition(
         ref.field == PolicyField.APPLICABILITY and ref.excerpt == policy.standard.applicability
         for ref in c.policy_evidence
     )
-    conflict = bool(a.contradicting_evidence) or a.satisfaction == Satisfaction.CONFLICTING
+    conflict = has_distinct_contrary_evidence or a.satisfaction == Satisfaction.CONFLICTING
     if a.applicability == Applicability.NOT_APPLICABLE and scope_supported and not conflict:
         return ValidationCode.OUT_OF_SCOPE, DecisionReason.POLICY_NOT_APPLICABLE, ()
     exception_supported = bool(a.exception_evidence) and any(
@@ -129,6 +132,10 @@ def _disposition(
         DecisionReason.CLARIFICATION_REQUIRED if reasons else DecisionReason.RETAINED_AS_PROPOSED
     )
     return ValidationCode.ACCEPTED, decision, tuple(reasons)
+
+
+def _evidence_identity(reference: ArchitectureCitation) -> tuple[str, str, str]:
+    return reference.snapshot_id, reference.block_id, reference.excerpt
 
 
 def _inconsistencies(candidate: CandidateFinding) -> tuple[AssessmentInconsistency, ...]:
@@ -237,8 +244,25 @@ def validate_candidates(
             )
             continue
         assert policy is not None
-        code, decision, reasons = _disposition(candidate, policy)
+        # Roles are model assignments. Compare only exact, already validated citations.
+        supporting = {_evidence_identity(ref) for ref in candidate.architecture_evidence}
+        contrary = {_evidence_identity(ref) for ref in candidate.assessment.contradicting_evidence}
+        has_distinct_contrary = bool(contrary - supporting)
+        role_conflict = (
+            AssessmentInconsistency.IDENTICAL_EVIDENCE_IN_OPPOSING_ROLES
+            if supporting & contrary
+            else None
+        )
+        code, decision, reasons = _disposition(
+            candidate, policy, has_distinct_contrary_evidence=has_distinct_contrary
+        )
         classification = Classification.MISSING_INFORMATION if reasons else candidate.classification
+        if (
+            role_conflict
+            and decision == DecisionReason.RETAINED_AS_PROPOSED
+            and (classification == Classification.POTENTIAL_VIOLATION)
+        ):
+            decision = DecisionReason.UNRESOLVED_EVIDENCE_ROLE_CONFLICT
         finding_id = digest(
             [
                 evidence.snapshot_id,
@@ -284,10 +308,14 @@ def validate_candidates(
                     requirement_id=candidate.requirement_id,
                     assessment=candidate.assessment,
                     disposition_reasons=reasons,
+                    evidence_role_conflict=role_conflict,
                     policy_severity_guidance=policy.standard.severity_guidance,
                     severity_consistency=severity,
                 )
             )
+        flags = _inconsistencies(candidate)
+        if role_conflict:
+            flags += (role_conflict,)
         outcomes.append(
             ValidationOutcome(
                 candidate_number=number,
@@ -306,9 +334,10 @@ def validate_candidates(
                     satisfaction=candidate.assessment.satisfaction,
                     exception_status=candidate.assessment.exception_status,
                     has_contradicting_evidence=bool(candidate.assessment.contradicting_evidence),
+                    has_distinct_contrary_evidence=has_distinct_contrary,
                     proposed_severity=candidate.severity,
                     reason=decision,
-                    inconsistencies=_inconsistencies(candidate),
+                    inconsistencies=flags,
                 ),
             )
         )

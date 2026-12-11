@@ -8,6 +8,13 @@ The 3.2C.1 handle contract also passed strict provider parsing. Its one live smo
 three candidates for wrong-kind handles before canonical validation. The revised wire failure
 does not establish a comparative quality result. [Evaluation record](COMPARATIVE_EVALUATION.md)
 
+The later authorized 3.2C.3 smoke failed because the model assigned the same plaintext
+excerpt to supporting and contrary roles. The offline correction now flags exact duplicate
+roles and keeps an otherwise eligible proposed violation visible for human review. It does
+not establish the correct role, resolve semantically equivalent but nonidentical excerpts,
+or validate the underlying claim. Distinct reported contrary evidence still triggers
+clarification. The correction has no new live result. [Evaluation record](COMPARATIVE_EVALUATION.md)
+
 The 3.2C.2 smoke cleared reference validation for all three candidates, then failed to
 retain the documented encryption conflict. A generic `no_conflict` disposition obscures
 which assessment drove suppression in that historical export. Future reviews expose the

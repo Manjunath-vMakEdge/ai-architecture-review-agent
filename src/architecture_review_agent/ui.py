@@ -97,6 +97,11 @@ if snapshot := st.session_state.get("snapshot"):
             with st.expander(
                 f"{finding.classification} · {finding.proposed_severity} · {finding.standard_id}"
             ):
+                if finding.evidence_role_conflict:
+                    st.warning(
+                        "The model assigned the same citation to opposing roles. "
+                        "Human review required."
+                    )
                 st.text(f"Model explanation (unverified): {finding.explanation}")
                 st.text(finding.recommendation)
                 st.json(finding.model_dump(mode="json", exclude={"explanation", "recommendation"}))

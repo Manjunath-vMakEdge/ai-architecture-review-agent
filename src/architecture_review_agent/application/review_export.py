@@ -36,6 +36,15 @@ def review_markdown(result: SecurityReviewResult) -> str:
             "",
             "References resolved. Semantic support requires human review.",
             "",
+            *(
+                [
+                    "The model assigned the same citation to opposing roles. "
+                    "Human review required.",
+                    "",
+                ]
+                if finding.evidence_role_conflict
+                else []
+            ),
             "Model explanation (unverified)",
             "",
             literal(finding.explanation),
