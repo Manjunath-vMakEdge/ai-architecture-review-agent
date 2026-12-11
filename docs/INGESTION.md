@@ -58,6 +58,48 @@ macOS and Linux use a per-request subprocess with a clean environment, a wall-ti
 
 The child runs under the same OS identity with ordinary filesystem and network permissions. Its timeout and resource limits are containment for resource use. Before exposing it to untrusted tenants, move parsing into an OS sandbox with blocked egress, a read-only filesystem and limited privileges. Add ingress authentication, request timeouts, rate limits and aggregate resource budgets. macOS has no enforced parser address-space limit in this implementation.
 
+### Linux CI worker timing
+
+[Hosted run 48830989559](https://github.com/Manjunath-vMakEdge/ai-architecture-review-agent/actions/runs/48830989559)
+reported 25 failures in the ingestion suite. The table identifies parametrized
+cases by their settings and expected result, without reproducing fixture bytes.
+
+| Cases in `tests/test_ingestion.py` | Observed failure |
+| --- | --- |
+| `test_stable_identity_and_markdown_locations`, `test_pdf_pages_and_docx_structure`, `test_instructions_html_and_code_remain_text`, `test_deep_markdown_reports_possible_omitted_evidence`, `test_docx_external_relationship_is_inert`, `test_scanned_and_empty` | `IngestionError`, parser timeout. |
+| `test_service_rejections`, settings 6, 10, 11, 13, 14, 15 and 16 | Received `parser_timeout` instead of, respectively, text limit, two type mismatches, malformed PDF, page limit and two archive-limit rejections. |
+| `test_encrypted_pdf` | Received `parser_timeout` instead of encrypted-document rejection. |
+| `test_docx_refuses_adversarial_packages`, extras 0 through 5 | Received `parser_timeout` instead of active content, three malformed-document rejections, type mismatch and encrypted-document rejection. |
+| `test_api_preview_detects_bytes`, Markdown, PDF and DOCX | HTTP 504 instead of 200. |
+| `test_api_errors_and_request_body_cap` | HTTP 504 instead of 422 for malformed PDF. |
+| `test_streamlit_upload_preview_and_warning` | The AppTest frontend deadline expired during preview. |
+
+The first failure was the worker subprocess deadline, before any normalized
+result reached the parent. The API and UI failures followed the same parser path.
+The separately collected API, historical replay and review suites passed. Their
+workers do not inherit the ingestion test module's coverage filter fixture.
+
+In Linux ARM64 Docker with CPython 3.12.13 and the frozen semantic dependencies,
+a phase probe of synthetic Markdown measured about 0.11–0.43 seconds for an
+uninstrumented worker and 5.99–6.13 seconds with the old coverage tracer.
+The covered worker spent almost all its time starting and importing dependencies.
+A stack sample caught it importing pypdf's glyph definitions before resource
+limits and extraction. The plain and instrumented workers completed extraction
+in about 1–5 ms. The covered worker exited successfully in the unconstrained
+container with peak virtual memory around 170 MiB. The original hosted logs
+show parent-side deadline termination and have no child phase measurements.
+They do not show an address-space or CPU-limit exit.
+
+Tests now measure the same Python statements using Coverage.py's
+`sys.monitoring` core. The Linux probe measured about 0.13 seconds with that
+core. The regression checks that an isolated worker loads the configured core,
+records actual parser lines and completes under the existing deadline.
+Coverage still includes subprocesses, with the same 85% gate. Production worker
+commands, environment isolation, deadlines, CPU and memory limits, worker
+concurrency, streaming input limits and archive protections are unchanged.
+The worker exchanges bytes and a typed result over pipes. It does not create
+document staging files. Coverage may write test-only measurement data.
+
 ## Fixture corpus
 
 `tests/fixtures/` contains the synthetic Cedar Relay proposal in all three formats, plus malformed PDF, unsupported text and instruction-bearing Markdown. Tests construct additional encrypted, image-only and unsafe OOXML variants in memory. The binary samples were generated with ReportLab and python-docx using the optional authoring script in that directory. Neither authoring package is an application dependency.

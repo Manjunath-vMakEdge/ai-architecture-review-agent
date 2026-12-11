@@ -47,6 +47,8 @@ addopts = "--strict-config --strict-markers --cov=architecture_review_agent --co
 testpaths = ["tests"]
 
 [tool.coverage.run]
+# Use line monitoring in test workers to avoid tracing overhead during parser imports.
+core = "sysmon"
 patch = ["subprocess"]
 
 [tool.ruff]

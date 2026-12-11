@@ -2,6 +2,7 @@
 
 import os
 import subprocess
+import sys
 from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile
@@ -22,7 +23,7 @@ from architecture_review_agent.api import create_app
 from architecture_review_agent.application.ingest import IngestionService
 from architecture_review_agent.composition import build_ingestion_service
 from architecture_review_agent.config import Settings
-from architecture_review_agent.domain.documents import IngestionError, IngestionLimits
+from architecture_review_agent.domain.documents import Extraction, IngestionError, IngestionLimits
 
 FIXTURES = Path(__file__).parent / "fixtures"
 UI = Path(__file__).parents[1] / "src/architecture_review_agent/ui.py"
@@ -48,6 +49,37 @@ def service(**changes: object) -> IngestionService:
 
 def sample(ext: str) -> bytes:
     return (FIXTURES / f"architecture.{ext}").read_bytes()
+
+
+def test_covered_worker_parses_with_line_monitoring() -> None:
+    """Exercise an isolated worker with the real coverage config and deadline."""
+    config_file = FIXTURES.parents[1] / "pyproject.toml"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            (
+                "import sys; from coverage import Coverage; "
+                "coverage = Coverage(config_file=sys.argv.pop(1), "
+                "source=['architecture_review_agent']); coverage.start(); "
+                "assert sys.gettrace() is None, 'Expected line monitoring, not tracing'; "
+                "from architecture_review_agent.adapters import parser_worker; "
+                "parser_worker.main(); "
+                "assert coverage.get_data().lines(parser_worker.__file__), "
+                "'Expected parser worker lines to be measured'"
+            ),
+            str(config_file),
+            "markdown",
+            IngestionLimits().model_dump_json(),
+        ],
+        input=sample("md"),
+        capture_output=True,
+        check=True,
+        env={},
+        timeout=IngestionLimits().parser_timeout_seconds,
+    )
+    assert Extraction.model_validate_json(result.stdout).blocks
 
 
 def changed_docx(extra: dict[str, bytes]) -> bytes:
