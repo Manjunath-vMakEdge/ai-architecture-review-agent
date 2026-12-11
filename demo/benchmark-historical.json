@@ -1,0 +1,44 @@
+{
+  "mode": "historical_replay",
+  "generated_during_demo": false,
+  "dataset": "tests/fixtures/security-eval-v1.json",
+  "dataset_sha256": "1352e968ccaae4aa592424ea11ec5761e5ad8a59e1702eac6a82089c7ea80be5",
+  "runs": [
+    {
+      "historical_run": "Historical v1 mini",
+      "export_sha256": "932d134d073e97b41d57432c2b6c39a4bd26c1073ad16a4e23125d337cfdbdbc",
+      "eligible": 16,
+      "matched": 8,
+      "retained": 14,
+      "expected": 10,
+      "high_expected": 5,
+      "high_matched": 4,
+      "median_model_latency_ms": 3976,
+      "estimated_cost_usd": "0.14328000"
+    },
+    {
+      "historical_run": "Frozen v4 mini",
+      "export_sha256": "c945f1d189281d69cd6bc9fe204389cf955c06693f7c094a1aff600182d441f0",
+      "eligible": 16,
+      "matched": 3,
+      "retained": 31,
+      "expected": 10,
+      "high_expected": 5,
+      "high_matched": 0,
+      "median_model_latency_ms": 4444.5,
+      "estimated_cost_usd": "0.11754975"
+    },
+    {
+      "historical_run": "Frozen v4 GPT-5.4",
+      "export_sha256": "5b91f541a07e797b7069a3843cd9a4141989248fc3953024f1a35a144cf1bee5",
+      "eligible": 16,
+      "matched": 9,
+      "retained": 42,
+      "expected": 10,
+      "high_expected": 5,
+      "high_matched": 4,
+      "median_model_latency_ms": 17650,
+      "estimated_cost_usd": "0.45513250"
+    }
+  ]
+}

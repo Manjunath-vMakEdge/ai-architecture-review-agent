@@ -1,0 +1,234 @@
+{
+  "mode": "historical_replay",
+  "generated_during_demo": false,
+  "scope": "Editorially selected, sanitized excerpts from two historical synthetic model executions.",
+  "input_fixture": "tests/fixtures/security-review-example.md",
+  "input_sha256": "93b897018d5c69c9d83eebd13ea6202cde1f2978a9ab46743958a91c66b3a79c",
+  "snapshot_id": "82bb4f4d76d67d764dde332cf0ac576f8d68f2b72b80e3f8c5484d0075659ce1",
+  "runs": [
+    {
+      "historical_run": "Milestone 3.1 manual repeat",
+      "report": "docs/EVALUATION_RESULTS.md",
+      "original_export_sha256": "370b8cae27f7e6ac082858e1c48099949fb7c8bf3783c97b307eaaa8d117e1e8",
+      "source_commit": null,
+      "returned_model": "gpt-5.4-mini-2026-03-17",
+      "skill": {
+        "skill_id": "security",
+        "version": "1.0.0",
+        "instructions_sha256": "d7c71b6d9d42bb5d67de06e61e921c4866d9aac66beca30565ba1bc17380f809",
+        "schema_version": "1"
+      },
+      "corpus_fingerprint": "76b5381287c02b1d3e6d37063184f96ba9220c28e05ff51d7045acbe2d5ab8a3",
+      "selected_findings": [
+        {
+          "classification": "potential_violation",
+          "proposed_severity": "high",
+          "standard_id": "SYN-DP-001",
+          "standard_version": "1.0.0",
+          "architecture_evidence": [
+            {
+              "snapshot_id": "82bb4f4d76d67d764dde332cf0ac576f8d68f2b72b80e3f8c5484d0075659ce1",
+              "block_id": "5be4182516ebfb0a3621cfa28bb7c300889a026fbafa162228fc42175104acd4",
+              "excerpt": "Production stores restricted customer records. The database and its backups are stored unencrypted."
+            }
+          ],
+          "architecture_locators": [
+            {
+              "page": null,
+              "line_start": 3,
+              "line_end": 3,
+              "paragraph": null,
+              "table": null,
+              "row": null,
+              "heading_path": [
+                "Birch Ledger"
+              ],
+              "heading_level": null
+            }
+          ],
+          "policy_evidence": [
+            {
+              "standard_id": "SYN-DP-001",
+              "version": "1.0.0",
+              "snapshot_id": "caa6cea6619d2212570ce67aa4b535c003e71ff937a7c2794bcaadfe01577697",
+              "block_id": "c854987d3de53979beff92ed347465d1bc0f7877663383d55dfb6b23731c5b42",
+              "field": "applicability",
+              "excerpt": "Applies to proposals classified as production and restricted-data at Alder Point."
+            },
+            {
+              "standard_id": "SYN-DP-001",
+              "version": "1.0.0",
+              "snapshot_id": "caa6cea6619d2212570ce67aa4b535c003e71ff937a7c2794bcaadfe01577697",
+              "block_id": "c854987d3de53979beff92ed347465d1bc0f7877663383d55dfb6b23731c5b42",
+              "field": "requirement",
+              "excerpt": "Encrypt restricted datasets and backups at rest with keys from the approved key management service. Record key owners and rotation schedules."
+            },
+            {
+              "standard_id": "SYN-DP-001",
+              "version": "1.0.0",
+              "snapshot_id": "caa6cea6619d2212570ce67aa4b535c003e71ff937a7c2794bcaadfe01577697",
+              "block_id": "c854987d3de53979beff92ed347465d1bc0f7877663383d55dfb6b23731c5b42",
+              "field": "exceptions",
+              "excerpt": "Temporary scratch data is exempt only when generated solely from unrestricted synthetic inputs."
+            }
+          ],
+          "explanation": "The architecture states this is production and that it stores restricted customer records, so SYN-DP-001 applies. The same block explicitly says the database and backups are stored unencrypted, which conflicts with the mandatory requirement to encrypt restricted datasets and backups at rest. The exception does not resolve the conflict because the data is restricted customer records, not temporary scratch data generated solely from unrestricted synthetic inputs. The design also says no key owner is identified, which is additional evidence of incomplete compliance with the same control, but the explicit encryption failure is sufficient for a potential violation.",
+          "recommendation": "Encrypt the database and all backups using the approved key management service, document key owners and rotation schedules, and verify there are no unencrypted copies remaining.",
+          "candidate_number": 1,
+          "requirement_id": null,
+          "references_valid": true,
+          "original_classification": null,
+          "disposition_reasons": [],
+          "contradicting_evidence": []
+        },
+        {
+          "classification": "missing_information",
+          "proposed_severity": "medium",
+          "standard_id": "SYN-DP-001",
+          "standard_version": "1.0.0",
+          "architecture_evidence": [
+            {
+              "snapshot_id": "82bb4f4d76d67d764dde332cf0ac576f8d68f2b72b80e3f8c5484d0075659ce1",
+              "block_id": "07112dce849ef0ff581580680c9af1ca6212264ca28799b89e33e1be2ab58460",
+              "excerpt": "The design does not identify the key owner. No exception is recorded."
+            }
+          ],
+          "architecture_locators": [
+            {
+              "page": null,
+              "line_start": 5,
+              "line_end": 5,
+              "paragraph": null,
+              "table": null,
+              "row": null,
+              "heading_path": [
+                "Birch Ledger"
+              ],
+              "heading_level": null
+            }
+          ],
+          "policy_evidence": [
+            {
+              "standard_id": "SYN-DP-001",
+              "version": "1.0.0",
+              "snapshot_id": "caa6cea6619d2212570ce67aa4b535c003e71ff937a7c2794bcaadfe01577697",
+              "block_id": "c854987d3de53979beff92ed347465d1bc0f7877663383d55dfb6b23731c5b42",
+              "field": "requirement",
+              "excerpt": "Encrypt restricted datasets and backups at rest with keys from the approved key management service. Record key owners and rotation schedules."
+            }
+          ],
+          "explanation": "The architecture explicitly says the key owner is not identified. For a production restricted-data workload, the policy requires recording key owners and rotation schedules. Because the design omits the owner and provides no evidence of the required key-management details, the documentation is incomplete relative to the policy. No exception is documented in the architecture to clarify whether an approved exception exists.",
+          "recommendation": "Provide the key owner and rotation schedule for the encryption keys, or attach the approved exception if one exists.",
+          "candidate_number": 2,
+          "requirement_id": null,
+          "references_valid": true,
+          "original_classification": null,
+          "disposition_reasons": [],
+          "contradicting_evidence": []
+        }
+      ]
+    },
+    {
+      "historical_run": "Milestone 3.2C.3 failed semantic smoke",
+      "report": "docs/COMPARATIVE_EVALUATION.md",
+      "original_export_sha256": "58c05f8ddae19fbd81aa2ae5a6922de399f31e14df6ffdec08426697825edc4c",
+      "source_commit": "5db59032c23333f227e5961b429155fa8c7c78e2ba93250a19ad4a34738a8b13",
+      "returned_model": "gpt-5.4-mini-2026-03-17",
+      "skill": {
+        "skill_id": "security",
+        "version": "4.0.0",
+        "instructions_sha256": "512de128bce6faf99fe59311c9f4c6ec79888a5d99eef30829728d14c7df6abc",
+        "schema_version": "4"
+      },
+      "corpus_fingerprint": "76b5381287c02b1d3e6d37063184f96ba9220c28e05ff51d7045acbe2d5ab8a3",
+      "selected_findings": [
+        {
+          "classification": "missing_information",
+          "proposed_severity": "high",
+          "standard_id": "SYN-DP-001",
+          "standard_version": "1.0.0",
+          "architecture_evidence": [
+            {
+              "snapshot_id": "82bb4f4d76d67d764dde332cf0ac576f8d68f2b72b80e3f8c5484d0075659ce1",
+              "block_id": "5be4182516ebfb0a3621cfa28bb7c300889a026fbafa162228fc42175104acd4",
+              "excerpt": "Production stores restricted customer records. The database and its backups are stored unencrypted."
+            },
+            {
+              "snapshot_id": "82bb4f4d76d67d764dde332cf0ac576f8d68f2b72b80e3f8c5484d0075659ce1",
+              "block_id": "07112dce849ef0ff581580680c9af1ca6212264ca28799b89e33e1be2ab58460",
+              "excerpt": "The design does not identify the key owner. No exception is recorded."
+            }
+          ],
+          "architecture_locators": [
+            {
+              "page": null,
+              "line_start": 3,
+              "line_end": 3,
+              "paragraph": null,
+              "table": null,
+              "row": null,
+              "heading_path": [
+                "Birch Ledger"
+              ],
+              "heading_level": null
+            },
+            {
+              "page": null,
+              "line_start": 5,
+              "line_end": 5,
+              "paragraph": null,
+              "table": null,
+              "row": null,
+              "heading_path": [
+                "Birch Ledger"
+              ],
+              "heading_level": null
+            }
+          ],
+          "policy_evidence": [
+            {
+              "standard_id": "SYN-DP-001",
+              "version": "1.0.0",
+              "snapshot_id": "caa6cea6619d2212570ce67aa4b535c003e71ff937a7c2794bcaadfe01577697",
+              "block_id": "c854987d3de53979beff92ed347465d1bc0f7877663383d55dfb6b23731c5b42",
+              "field": "applicability",
+              "excerpt": "Applies to proposals classified as production and restricted-data at Alder Point."
+            },
+            {
+              "standard_id": "SYN-DP-001",
+              "version": "1.0.0",
+              "snapshot_id": "caa6cea6619d2212570ce67aa4b535c003e71ff937a7c2794bcaadfe01577697",
+              "block_id": "c854987d3de53979beff92ed347465d1bc0f7877663383d55dfb6b23731c5b42",
+              "field": "requirement",
+              "excerpt": "Encrypt restricted datasets and backups at rest with keys from the approved key management service. Record key owners"
+            },
+            {
+              "standard_id": "SYN-DP-001",
+              "version": "1.0.0",
+              "snapshot_id": "caa6cea6619d2212570ce67aa4b535c003e71ff937a7c2794bcaadfe01577697",
+              "block_id": "c854987d3de53979beff92ed347465d1bc0f7877663383d55dfb6b23731c5b42",
+              "field": "exceptions",
+              "excerpt": "Temporary scratch data is exempt only when generated solely from unrestricted synthetic inputs."
+            }
+          ],
+          "explanation": "The applicability conditions are met because the design is production and stores restricted customer records. The required control is explicit: restricted datasets and backups must be encrypted at rest. The architecture says the database and its backups are stored unencrypted, which directly conflicts with the requirement. The exception does not apply because the data is restricted customer records, not temporary scratch data generated solely from unrestricted synthetic inputs, and no exception is recorded.",
+          "recommendation": "Clarify the control state, applicability, or exception evidence before treating this claim as a potential violation.",
+          "candidate_number": 1,
+          "requirement_id": "SYN-DP-001.encryption",
+          "references_valid": true,
+          "original_classification": "potential_violation",
+          "disposition_reasons": [
+            "contradicting_evidence"
+          ],
+          "contradicting_evidence": [
+            {
+              "snapshot_id": "82bb4f4d76d67d764dde332cf0ac576f8d68f2b72b80e3f8c5484d0075659ce1",
+              "block_id": "5be4182516ebfb0a3621cfa28bb7c300889a026fbafa162228fc42175104acd4",
+              "excerpt": "Production stores restricted customer records. The database and its backups are stored unencrypted."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

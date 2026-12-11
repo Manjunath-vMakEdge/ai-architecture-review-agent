@@ -1,6 +1,30 @@
 # Milestone 3.1 evaluation results
 
-The [Milestone 3.2C smoke report](COMPARATIVE_EVALUATION.md) is separate from this frozen historical scorecard. Live schema v2 parsed successfully, but citation validation blocked the regression. The held-out dataset is awaiting approval.
+This page preserves the Milestone 3.1 baseline. The later [schema-v4 development run](COMPARATIVE_EVALUATION.md#frozen-17-scenario-development-benchmark-on-44ed455) used the same frozen labels and historical matcher on clean commit `44ed455` under a separately approved technical gate.
+
+The [GPT-5.4 comparison](MODEL_COMPARISON.md) used the same frozen v4 inputs and
+pipeline and completed 16 eligible calls. It scored 9/42 precision, 9/10 recall
+and 4/5 high-severity gold recall. The run cost an estimated $0.45513250, bringing
+milestone spending to $0.63249850. Independent adjudication is pending.
+
+## Milestone 3.2C development comparison
+
+On December 11, 2026 the pinned OpenAI model returned strict-schema output on all 16 eligible
+scenarios. The seventeenth was ingestion-ineligible and incurred no call. The run reported
+3/31 finding precision (9.7%), 3/10 recall (30.0%), 6/41 F1 (14.6%) and 3/4 same-policy
+classification accuracy (75.0%). All 103 retained supporting architecture and policy
+references passed exact-source replay. The sole critical gold risk remained visible as an
+unresolved potential violation proposed at high severity, and all five high-severity gold
+violations missed the final automated match. Five of seven expected-empty scenarios retained
+findings, all of which were information requests or an advisory.
+
+The new export is `artifacts/m32c-role-development/benchmark.json`. Its [comparative
+report](COMPARATIVE_EVALUATION.md#frozen-17-scenario-development-benchmark-on-44ed455) carries
+the complete diagnostic and proposed adjudication tables, source and run provenance, and
+per-call cost. The total estimated benchmark cost was **$0.11754975**, bringing milestone
+spending to **$0.17736600**. The historical semantic smoke failures remain unchanged.
+This compares separate runs. The legacy matching score is distinct from human confirmation,
+which is pending. No held-out evaluation was run.
 
 ## Run record
 
@@ -131,3 +155,13 @@ Use the following order to locate future discrepancies and record a concrete sou
 ## Productivity protocol
 
 Use an independent set of paired, similarly sized synthetic proposals. Alternate manual and AI-assisted order across reviewers to reduce learning bias. Time from first document read to evidence-backed disposition, including setup, waiting, checking, corrections and export. Report scenario count, reviewer count, median and spread of paired times, and any change in missed or incorrect findings. Record per-review token and cost alongside time. No productivity gain has been measured.
+
+## Portfolio release disposition
+
+Architectural review accepted the [three-run comparison](MODEL_COMPARISON.md)
+and closed the present model-quality cycle. The experimental release preserves
+the original measurements and failed smokes. The [curated historical replay](../demo/README.md)
+contains selected synthetic output and export fingerprints. The independent
+blinded review protocol and private package remain available as documented in
+the comparison. No portfolio-preparation model calls were made. Live production
+review, held-out evaluation and Milestone 4 remain on hold.

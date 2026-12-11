@@ -1,100 +1,58 @@
 # AI Architecture Review Agent
 
-An independent, production-oriented AI engineering portfolio project for reviewing enterprise architecture documents against organizational standards. The target system combines deterministic orchestration, retrieval-augmented generation (RAG), specialized review skills, evidence-backed structured findings, human feedback, evaluation, and observable multi-model execution.
+**v0.1.0 · Experimental, synthetic-only portfolio project**
 
-This repository now includes Milestone 3, an end-to-end security review skill. The local workbench accepts synthetic PDF, DOCX and Markdown, previews selected policies, and exports source-checked candidates. The standards CLI searches 33 fictional policies.
+Architecture review requires tracing each concern from a design statement to an applicable standard. This offline-first workbench demonstrates that workflow and shows where structured model output and exact citations still leave decisions for a human reviewer.
 
-## What runs today
+## What you can run
 
-- A FastAPI service with health, readiness, document preview, and mock review endpoints.
-- A Streamlit workbench with synthetic upload, extraction warnings, and source locators.
-- A deterministic mock model adapter; no API key or network call is required.
-- Typed review contracts and dependency-injected application composition.
-- Automated tests and a GitHub Actions quality gate.
+- Extract normalized, source-addressable blocks from PDF, DOCX or Markdown. Preview selected policies from 33 fictional enterprise standards.
+- Search the versioned corpus locally with BM25. The standards CLI also supports optional ChromaDB and a configured local embedding service for semantic and hybrid retrieval.
+- Run the deterministic mock preview, or inspect curated historical model outputs in the offline replay. **Mock performs no AI analysis. Replay displays archived results.**
+- Inspect a security skill that constrains model references to the current review, validates exact excerpts, and records proposed classifications separately from application dispositions.
 
-The mock adapter returns an empty result and explicitly identifies itself as a foundation check. It does not pretend to perform an architecture assessment.
-
-## Prerequisites
-
-- Python 3.12
-- [uv](https://docs.astral.sh/uv/)
+Python 3.12, FastAPI, Streamlit, Pydantic and HTTPX form the local modular monolith. The optional credentialed path uses OpenAI Responses REST behind a provider-neutral port. uv pins dependencies, Pytest covers offline behavior, and GitHub Actions runs quality gates. [Architecture](docs/ARCHITECTURE.md)
 
 ## Quick start
 
-```bash
-uv sync --dev
-uv run uvicorn architecture_review_agent.api:app --reload
-```
-
-Open <http://127.0.0.1:8000/docs>. In another terminal, the optional UI can be started with:
+Install Python 3.12 and [uv](https://docs.astral.sh/uv/). Dependency installation may need package-registry access. The demo itself needs no API key or provider access. These commands explicitly select mock mode even if a local dotenv configures live review.
 
 ```bash
-uv run streamlit run src/architecture_review_agent/ui.py
+uv sync --locked --dev
+AARA_MODEL_PROVIDER=mock AARA_ALLOW_EXTERNAL_REVIEW=false uv run --no-sync streamlit run src/architecture_review_agent/ui.py --server.address 127.0.0.1
 ```
 
-Upload one of the synthetic files under `tests/fixtures/` or post it using the [document preview API](docs/INGESTION.md#local-preview).
-
-Search the bundled corpus offline with `uv run aara-standards search "queue lag oldest message"`. See the [retrieval guide](docs/RETRIEVAL.md) for filters, optional semantic and hybrid modes, index rebuilds, and evaluation.
-
-Run a mock security preview without credentials or configure OpenAI and consent to send synthetic evidence. See the [security review guide](docs/SECURITY_REVIEW.md) for the workflow, evidence rules and benchmark runner.
-
-For Milestone 3.1, see the [five-minute product demo](docs/PRODUCT_DEMO.md), [evaluation record](docs/EVALUATION_RESULTS.md), and [known limitations](docs/KNOWN_LIMITATIONS.md).
-
-No `.env` file is needed for the default mock mode. To see the available settings:
+Open [Streamlit](http://127.0.0.1:8501), upload [Birch Ledger](tests/fixtures/security-review-example.md), and select **Extract and preview**. Inspect the source blocks and selected standards, then run **Mock · no analysis**. Compare the empty preview with the [historical replay](demo/README.md), which includes a detected encryption violation, a missing key owner and a separate failed live smoke.
 
 ```bash
-cp .env.example .env
+AARA_MODEL_PROVIDER=mock AARA_ALLOW_EXTERNAL_REVIEW=false uv run --no-sync uvicorn architecture_review_agent.api:app --host 127.0.0.1 --port 8000
+uv run --no-sync aara-standards search "restricted backups encryption"
 ```
 
-OpenAI is available for security reviews with explicit server configuration and per-review consent. The default mock path needs no credentials.
+[Local API](http://127.0.0.1:8000/docs) · [Five-minute interview demo](docs/PRODUCT_DEMO.md) · [Offline checks and publication instructions](docs/RELEASE_CHECKLIST.md)
 
-## Verify locally
+## Historical evaluation
 
-```bash
-uv run pytest
-uv run ruff check .
-uv run mypy src
-```
+All 17 frozen scenarios appear in each scorecard. Sixteen were eligible for a model call. Precision and recall use the legacy parent-policy and classification matcher. V1 is an archived application baseline. The two v4 runs held the application, evidence and dataset fixed and changed the OpenAI model snapshot and pricing. Each run sampled one response per eligible scenario.
 
-Build and run the API container with:
+| Automated measure | Historical v1 mini | Frozen v4 mini | Frozen v4 GPT-5.4 |
+| --- | ---: | ---: | ---: |
+| Precision | 8/14 (57.1%) | 3/31 (9.7%) | 9/42 (21.4%) |
+| Recall | 8/10 (80.0%) | 3/10 (30.0%) | 9/10 (90.0%) |
+| F1 | 66.7% | 14.6% | 34.6% |
+| High-severity gold recall | 4/5 | 0/5 | 4/5 |
+| Critical gold recall | 1/1 | 1/1 | 1/1 |
+| Exact severity agreement on matched labeled findings | 4/5 | 0/1 | 4/5 |
+| Structured output validity | 16/16 | 16/16 | 16/16 |
+| Median model latency | 3.976 s | 4.445 s | 17.650 s |
+| Estimated benchmark cost | $0.14328000 | $0.11754975 | $0.45513250 |
 
-```bash
-docker build -t architecture-review-agent .
-docker run --rm -p 8000:8000 architecture-review-agent
-```
+The full v4 model recovered four missed high-severity findings. One high-severity miss and the critical severity disagreement remained. Exact citations establish provenance. Semantic support, scope, exceptions and severity still need human judgment. Independent adjudication is pending and productivity was not measured. [Complete comparison](docs/MODEL_COMPARISON.md)
 
-## Repository map
+## Security boundaries and next steps
 
-```text
-.
-├── docs/
-│   ├── decisions/               # Architecture decision records (ADRs)
-│   ├── ARCHITECTURE.md
-│   ├── IMPLEMENTATION_PLAN.md
-│   ├── PRODUCT_SPEC.md
-│   └── THREAT_MODEL.md
-├── src/architecture_review_agent/
-│   ├── adapters/models/          # Model adapter implementations
-│   ├── application/              # Use cases and deterministic orchestration
-│   ├── domain/                   # Provider-neutral types
-│   ├── ports/                    # Interfaces to infrastructure
-│   ├── api.py                    # FastAPI entry point
-│   ├── composition.py            # Dependency wiring
-│   ├── config.py                 # Environment-backed settings
-│   └── ui.py                     # Streamlit entry point
-└── tests/
-```
+Use synthetic inputs and bind to loopback. Uploads, retrieved text and model output are treated as untrusted. The app separates instructions from evidence and offers the model no tools. It has no production-grade authentication, authorization, quotas or tenant isolation. Image-only PDF requires OCR outside the app, and context limits can omit source text. [Threat model](docs/THREAT_MODEL.md) · [Known limitations](docs/KNOWN_LIMITATIONS.md)
 
-## Design documentation
+Credentialed evaluation is optional. It requires an explicitly configured OpenAI provider, a key supplied through the local secret environment, a compatible model, and explicit synthetic-disclosure consent for each review or run. Keep production live review on hold. [Operator configuration](docs/SECURITY_REVIEW.md#configure-openai)
 
-- [Product specification](docs/PRODUCT_SPEC.md)
-- [Architecture and component boundaries](docs/ARCHITECTURE.md)
-- [Incremental implementation plan](docs/IMPLEMENTATION_PLAN.md)
-- [Threat model](docs/THREAT_MODEL.md)
-- [Architecture decisions](docs/decisions/README.md)
-
-## Current boundaries
-
-The repository uses synthetic data only. Uploaded content and retrieved standards will be treated as untrusted input. The planned system will keep instructions separate from evidence, validate citations, preserve source locations, and require human review before findings are treated as authoritative.
-
-See [AGENTS.md](AGENTS.md) for durable engineering rules. This project is licensed under the [MIT License](LICENSE).
+The next evaluation work is independent obligation-level adjudication. The 60-case held-out run, broader skill suite, durable feedback, multi-user controls and AWS deployment are deferred. [Roadmap](docs/IMPLEMENTATION_PLAN.md) · [MIT license](LICENSE) · [Third-party attribution](docs/THIRD_PARTY.md)

@@ -35,7 +35,7 @@ It is not an autonomous approval authority, compliance certification service, or
 - Structured findings and deterministic schema/citation validation.
 - Three evidence classes: `verified_violation`, `missing_information`, and `advisory`.
 - Human disposition and feedback history.
-- Configurable OpenAI, Anthropic, and Amazon Bedrock model adapters through LiteLLM where appropriate.
+- Configurable OpenAI Responses REST is implemented. Anthropic, Amazon Bedrock and optional shared transport remain future work.
 - Accuracy, retrieval, citation, latency, token/cost, and review-productivity measurement.
 - Local Docker execution and CI; AWS deployment is a later phase.
 

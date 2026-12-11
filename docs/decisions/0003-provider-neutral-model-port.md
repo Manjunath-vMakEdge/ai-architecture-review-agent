@@ -23,3 +23,10 @@ Application code depends on a narrow provider-neutral model port. Use a determin
 - Direct SDK calls from skills: rejected due to coupling and inconsistent behavior.
 - LiteLLM types throughout the application: rejected because a transport library would become the domain contract.
 - One provider only: rejected because multi-provider integration is an explicit product goal.
+
+## Shipping status
+
+The provider-neutral port remains in force. [ADR 0008](0008-security-candidate-boundary.md)
+records the direct OpenAI Responses REST implementation for v0.1.0. LiteLLM
+and further provider adapters remain deferred. The offline replay is a static
+demonstration outside the model port.

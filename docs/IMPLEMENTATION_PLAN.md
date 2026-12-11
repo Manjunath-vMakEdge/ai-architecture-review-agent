@@ -66,7 +66,7 @@ requires operator configuration. See [security review](SECURITY_REVIEW.md).
 Acceptance criteria:
 
 - Define a versioned skill contract: scope, inputs, standards filters, prompt template, schema, and limits.
-- Add a mock/replay adapter and one explicitly configured external adapter through LiteLLM.
+- Add an offline mock and one explicitly configured OpenAI Responses REST adapter. Replay is provided separately as a curated historical demonstration.
 - Keep system instructions and untrusted evidence in separate, delimited message sections.
 - Bound timeouts, retries, concurrency, input size, output size, and optional per-review spend.
 - Strictly validate schemas and reject unknown fields.
@@ -102,15 +102,28 @@ reference-handling follow-up and independently approve the held-out labels befor
 **3.2C.1** replaces wire hashes with [review-scoped handles](decisions/0011-review-scoped-reference-handles.md).
 Recheck the live Birch Ledger gate before the unchanged v1 regression. Stop before any paired
 held-out run and obtain independent approval of the [revised labels](HELDOUT_LABEL_REVIEW.md).
-The tagged 3.2C.1 smoke stopped at wrong-kind handle resolution; the regression remains blocked.
+The tagged 3.2C.1 smoke stopped at wrong-kind handle resolution and blocked the regression at that checkpoint.
 
 **3.2C.2** binds wire field enums to the current registry and adds sanitized stage/path diagnostics.
 Repeat the Birch Ledger gate once. Run the frozen regression only on a passing smoke.
 Stop for independent held-out sign-off before scheduling the paired run.
 
 **3.2C.3** documents the [disposition matrix and offline Birch Ledger replay](DISPOSITION_RELIABILITY.md)
-and adds sanitized decision observability. Await architectural approval for one controlled smoke.
-The original regression, held-out comparison and Milestone 4 remain on hold.
+and adds sanitized decision observability. The approved controlled Birch Ledger smoke ran
+and failed its semantic gate when duplicate evidence roles triggered clarification.
+
+**3.2C evidence-role follow-up** distinguishes identical canonical citations assigned to
+opposing roles from distinct contrary citations. The [approved development run](COMPARATIVE_EVALUATION.md#frozen-17-scenario-development-benchmark-on-44ed455)
+on `44ed455` completed all 17 frozen scenarios under the revised technical gate. Sixteen
+eligible cases completed provider execution and strict parsing, with canonical failures
+and candidate dispositions kept in the scorecard. The historical semantic smoke stayed
+failed. The development result regressed on precision and recall.
+
+Architectural review approved one fixed-configuration stronger-model run after the mini
+regression. The [completed comparison](MODEL_COMPARISON.md) preserves the unchanged
+historical matcher and prepares an independent requirement-level review packet. Final
+review accepted those results and closed model tuning for v0.1.0. The 60-scenario
+held-out run and Milestone 4 remain on hold.
 
 ## Milestone 4 — full deterministic skill suite
 
@@ -186,3 +199,17 @@ Before milestone 3: approve finding schema, evidence policy, first external prov
 Before milestone 5: approve persistence technology, reviewer workflow, feedback taxonomy, and retention behavior.
 
 Before milestone 8: approve workload assumptions, AWS service choices, authentication model, data classification, SLOs, and budget.
+
+## Experimental v0.1.0 release and production boundary
+
+The completed scope includes extraction and immutable source references,
+fictional standards, local retrieval, one security skill, the offline mock,
+an opt-in direct OpenAI Responses adapter, and the three archived evaluations.
+The [offline replay](../demo/README.md) is read-only. It does not rerun the
+recorded model or persist reviews.
+
+The model-quality cycle is closed for v0.1.0. Independent adjudication of the
+archived comparison is pending. Live production review, Milestone 4, the held-out
+run, broader providers, durable feedback and AWS deployment are deferred.
+Public multi-user operation requires authentication, authorization, quotas, tenant
+isolation and an operational audit design. See the [release checklist](RELEASE_CHECKLIST.md).
