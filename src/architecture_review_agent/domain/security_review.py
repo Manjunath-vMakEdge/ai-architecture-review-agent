@@ -205,6 +205,35 @@ class ValidationStage(StrEnum):
     DISPOSITION = "disposition"
 
 
+class DecisionReason(StrEnum):
+    RETAINED_AS_PROPOSED = "retained_as_proposed"
+    CLARIFICATION_REQUIRED = "clarification_required"
+    POLICY_NOT_APPLICABLE = "policy_not_applicable"
+    EXCEPTION_APPEARS_SATISFIED = "exception_appears_satisfied"
+    REQUIREMENT_REPORTED_SATISFIED = "requirement_reported_satisfied"
+    NONMANDATORY_REQUIREMENT = "nonmandatory_requirement"
+    DUPLICATE_FINDING = "duplicate_finding"
+
+
+class AssessmentInconsistency(StrEnum):
+    VIOLATION_WITH_SATISFIED_REQUIREMENT = "violation_with_satisfied_requirement"
+    VIOLATION_WITH_INAPPLICABLE_POLICY = "violation_with_inapplicable_policy"
+    VIOLATION_WITH_SATISFIED_EXCEPTION = "violation_with_satisfied_exception"
+    DECISIVE_STATE_WITH_CONTRARY_EVIDENCE = "decisive_state_with_contrary_evidence"
+
+
+class DispositionDiagnostic(DocumentRecord):
+    standard_id: str
+    requirement_id: str | None
+    applicability: Applicability
+    satisfaction: Satisfaction
+    exception_status: ExceptionStatus
+    has_contradicting_evidence: bool
+    proposed_severity: Severity
+    reason: DecisionReason
+    inconsistencies: tuple[AssessmentInconsistency, ...] = ()
+
+
 class ValidationOutcome(DocumentRecord):
     candidate_number: int
     code: ValidationCode
@@ -217,6 +246,7 @@ class ValidationOutcome(DocumentRecord):
     expected_kind: str | None = None
     actual_kind: str | None = None
     registry_member: bool | None = None
+    disposition: DispositionDiagnostic | None = None
 
 
 class SemanticSupport(StrEnum):

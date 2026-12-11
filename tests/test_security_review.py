@@ -18,7 +18,11 @@ from architecture_review_agent.application.ingest import make_snapshot
 from architecture_review_agent.application.reference_handles import ReferenceRegistry, WireCandidate
 from architecture_review_agent.application.review_export import review_markdown
 from architecture_review_agent.application.validate_findings import validate_candidates
-from architecture_review_agent.composition import build_security_model, build_security_service
+from architecture_review_agent.composition import (
+    build_ingestion_service,
+    build_security_model,
+    build_security_service,
+)
 from architecture_review_agent.config import ModelProvider, Settings
 from architecture_review_agent.domain.documents import (
     DocumentFormat,
@@ -31,12 +35,16 @@ from architecture_review_agent.domain.documents import (
 )
 from architecture_review_agent.domain.models import ReviewMetadata
 from architecture_review_agent.domain.security_review import (
+    Applicability,
+    Classification,
+    ExceptionStatus,
     ModelExecution,
     ModelReviewRequest,
     ModelStatus,
     ReviewBudget,
     ReviewEvidence,
     ReviewStatus,
+    Satisfaction,
     ValidationCode,
 )
 from architecture_review_agent.domain.standards import RequirementType
@@ -583,6 +591,245 @@ def test_strict_schema_empty_registries_and_supported_size():
     )
     assert sum(len(node.get("enum", ())) for node in nodes) <= 1000
     assert len(json.dumps(schema)) < 120_000
+
+
+@pytest.fixture(scope="module")
+def disposition_evidence():
+    return (
+        build_security_service(Settings())
+        .prepare(snapshot(TEXT, "The backup inventory says all backups are encrypted."))
+        .evidence
+    )
+
+
+@pytest.mark.parametrize("applicability", list(Applicability))
+@pytest.mark.parametrize("satisfaction", list(Satisfaction))
+@pytest.mark.parametrize("exception_status", list(ExceptionStatus))
+@pytest.mark.parametrize(
+    "classification",
+    [
+        Classification.POTENTIAL_VIOLATION,
+        Classification.MISSING_INFORMATION,
+    ],
+)
+@pytest.mark.parametrize("contrary", [False, True])
+def test_disposition_matrix(
+    disposition_evidence, applicability, satisfaction, exception_status, classification, contrary
+):
+    evidence = disposition_evidence
+    raw = candidate(evidence)
+    raw["classification"] = classification
+    a = raw["assessment"]
+    a.update(
+        applicability=applicability, satisfaction=satisfaction, exception_status=exception_status
+    )
+    if contrary:
+        a["contradicting_evidence"] = [
+            {
+                "snapshot_id": evidence.snapshot_id,
+                "block_id": evidence.blocks[1].block_id,
+                "excerpt": evidence.blocks[1].text,
+            }
+        ]
+    # All citation roles have exact references. This table describes precedence,
+    # without asking the app to judge the claims' semantic truth.
+    conflict = contrary or satisfaction == Satisfaction.CONFLICTING
+    key = (
+        "conflict"
+        if conflict
+        else "out_of_scope"
+        if applicability == Applicability.NOT_APPLICABLE
+        else "exception"
+        if exception_status == ExceptionStatus.CONDITIONS_APPEAR_SATISFIED
+        else "satisfied"
+        if classification == Classification.POTENTIAL_VIOLATION
+        and satisfaction == Satisfaction.SATISFIED
+        else "clear_obligation"
+        if applicability == Applicability.APPLICABLE
+        and satisfaction == Satisfaction.NOT_SATISFIED
+        and exception_status == ExceptionStatus.NOT_APPLICABLE
+        else "uncertain"
+        if classification == Classification.POTENTIAL_VIOLATION
+        or exception_status != ExceptionStatus.NOT_APPLICABLE
+        else "as_proposed"
+    )
+    expected = {
+        "conflict": ("accepted_for_human_review", "clarification_required", "missing_information"),
+        "out_of_scope": ("out_of_scope", "policy_not_applicable", None),
+        "exception": ("no_conflict", "exception_appears_satisfied", None),
+        "satisfied": ("no_conflict", "requirement_reported_satisfied", None),
+        "clear_obligation": ("accepted_for_human_review", "retained_as_proposed", classification),
+        "uncertain": ("accepted_for_human_review", "clarification_required", "missing_information"),
+        "as_proposed": ("accepted_for_human_review", "retained_as_proposed", classification),
+    }[key]
+    findings, (outcome,) = validate_candidates(json.dumps({"findings": [raw]}), evidence)
+    diagnostic = outcome.disposition
+    assert outcome.references_valid is True and outcome.candidate_number == 1
+    assert (outcome.code, diagnostic.reason, outcome.final_classification) == expected
+    assert bool(findings) == (expected[2] is not None)
+    assert outcome.original_classification == classification
+    assert (diagnostic.standard_id, diagnostic.requirement_id) == (
+        "SYN-DP-001",
+        "SYN-DP-001.encryption",
+    )
+    assert (
+        diagnostic.applicability,
+        diagnostic.satisfaction,
+        diagnostic.exception_status,
+        diagnostic.has_contradicting_evidence,
+        diagnostic.proposed_severity,
+    ) == (
+        applicability,
+        satisfaction,
+        exception_status,
+        contrary,
+        "high",
+    )
+    flags = diagnostic.inconsistencies
+    violation = classification == Classification.POTENTIAL_VIOLATION
+    assert ("violation_with_satisfied_requirement" in flags) == (
+        violation and satisfaction == Satisfaction.SATISFIED
+    )
+    assert ("violation_with_inapplicable_policy" in flags) == (
+        violation and applicability == Applicability.NOT_APPLICABLE
+    )
+    assert ("violation_with_satisfied_exception" in flags) == (
+        violation and exception_status == ExceptionStatus.CONDITIONS_APPEAR_SATISFIED
+    )
+    assert ("decisive_state_with_contrary_evidence" in flags) == (
+        contrary and satisfaction in {Satisfaction.SATISFIED, Satisfaction.NOT_SATISFIED}
+    )
+
+
+def test_birch_ledger_controlled_v4_provider_reproduction():
+    data = DATASET.with_name("security-review-example.md").read_bytes()
+    # Only case F uses the additional contradictory statement.
+    data += b"\n\nThe backup register says the same database and backups are encrypted.\n"
+    settings = Settings()
+    doc = build_ingestion_service(settings).ingest("birch.md", data)
+    service = build_security_service(settings)
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        assert body["text"]["format"]["name"] == "security_candidates_v4"
+        packet = json.loads(body["input"][1]["content"])
+        policy = next(p for p in packet["policies"] if p["standard"]["standard_id"] == "SYN-DP-001")
+        storage, gap, contrary = [
+            {"handle": block["handle"], "excerpt": block["text"]}
+            for block in packet["architecture"][1:]
+        ]
+        findings = []
+        for index, suffix in enumerate(
+            (
+                "encryption",
+                "key-ownership",
+                "key-rotation",
+                "encryption",
+                "encryption",
+                "encryption",
+            )
+        ):
+            clause = next(
+                c
+                for c in policy["requirements"]
+                if c["text"]
+                == {
+                    "encryption": "Encrypt restricted datasets and backups at rest",
+                    "key-ownership": "Record key owners",
+                    "key-rotation": "and rotation schedules.",
+                }[suffix]
+            )
+            findings.append(
+                {
+                    "classification": "missing_information"
+                    if index in {1, 2}
+                    else "potential_violation",
+                    "severity": "medium" if index in {1, 2} else "high",
+                    "requirement_handle": clause["handle"],
+                    "assessment": {
+                        "applicability": "applicable",
+                        "satisfaction": {
+                            1: "documentation_gap",
+                            2: "documentation_gap",
+                            3: "satisfied",
+                        }.get(index, "not_satisfied"),
+                        "applicability_evidence": [storage],
+                        "contradicting_evidence": [contrary] if index == 5 else [],
+                        "exception_status": "conditions_appear_satisfied"
+                        if index == 4
+                        else "not_applicable",
+                        "exception_evidence": [gap],
+                        "severity_rationale": "Fixture impact rationale.",
+                    },
+                    "architecture_evidence": [gap if index in {1, 2} else storage],
+                    "policy_evidence": [
+                        {
+                            "handle": policy["handle"],
+                            "field": field,
+                            "excerpt": policy["standard"][field],
+                        }
+                        for field in ("requirement", "applicability", "exceptions")
+                    ],
+                    "explanation": "Controlled fixture claim.",
+                    "recommendation": "Controlled fixture recommendation.",
+                }
+            )
+        return httpx.Response(
+            200,
+            json={
+                "status": "completed",
+                "model": "fixture-model",
+                "output": [
+                    {
+                        "type": "message",
+                        "content": [
+                            {"type": "output_text", "text": json.dumps({"findings": findings})}
+                        ],
+                    }
+                ],
+            },
+        )
+
+    model = OpenAIReviewModel(
+        endpoint=ENDPOINT,
+        key="fixture-only",
+        model="fixture-model",
+        timeout=10,
+        transport=httpx.MockTransport(respond),
+    )
+    result = service.run(doc, model)
+    assert [
+        (v.candidate_number, v.references_valid, v.disposition.reason) for v in result.validation
+    ] == [
+        (1, True, "retained_as_proposed"),
+        (2, True, "retained_as_proposed"),
+        (3, True, "retained_as_proposed"),
+        (4, True, "requirement_reported_satisfied"),
+        (5, True, "exception_appears_satisfied"),
+        (6, True, "clarification_required"),
+    ]
+    assert [(f.requirement_id, f.classification) for f in result.findings] == [
+        ("SYN-DP-001.encryption", "potential_violation"),
+        ("SYN-DP-001.key-ownership", "missing_information"),
+        ("SYN-DP-001.key-rotation", "missing_information"),
+        ("SYN-DP-001.encryption", "missing_information"),
+    ]
+    assert result.validation[3].disposition.inconsistencies == (
+        "violation_with_satisfied_requirement",
+    )
+    assert result.validation[4].disposition.inconsistencies == (
+        "violation_with_satisfied_exception",
+    )
+    for outcome in result.validation:
+        safe = outcome.model_dump_json()
+        assert not any(
+            value in safe
+            for value in (
+                "Controlled fixture",
+                "restricted customer records",
+                "fixture-only",
+            )
+        )
 
 
 @pytest.mark.parametrize(

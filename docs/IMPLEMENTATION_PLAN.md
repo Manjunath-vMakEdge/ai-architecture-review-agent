@@ -108,6 +108,10 @@ The tagged 3.2C.1 smoke stopped at wrong-kind handle resolution; the regression 
 Repeat the Birch Ledger gate once. Run the frozen regression only on a passing smoke.
 Stop for independent held-out sign-off before scheduling the paired run.
 
+**3.2C.3** documents the [disposition matrix and offline Birch Ledger replay](DISPOSITION_RELIABILITY.md)
+and adds sanitized decision observability. Await architectural approval for one controlled smoke.
+The original regression, held-out comparison and Milestone 4 remain on hold.
+
 ## Milestone 4 — full deterministic skill suite
 
 **Outcome:** identity, networking, reliability, operational-readiness, and cost skills join security.

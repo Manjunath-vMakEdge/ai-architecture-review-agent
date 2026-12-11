@@ -9,8 +9,11 @@ from architecture_review_agent.application.ingest import digest
 from architecture_review_agent.domain.models import Severity
 from architecture_review_agent.domain.security_review import (
     Applicability,
+    AssessmentInconsistency,
     CandidateFinding,
     Classification,
+    DecisionReason,
+    DispositionDiagnostic,
     DispositionReason,
     ExceptionStatus,
     PolicyField,
@@ -79,7 +82,7 @@ def _reference_error(
 def _disposition(
     c: CandidateFinding,
     policy: PolicyChunk,
-) -> tuple[ValidationCode, tuple[DispositionReason, ...]]:
+) -> tuple[ValidationCode, DecisionReason, tuple[DispositionReason, ...]]:
     a = c.assessment
     fields = {ref.field for ref in c.policy_evidence}
     scope_supported = bool(a.applicability_evidence) and any(
@@ -88,7 +91,7 @@ def _disposition(
     )
     conflict = bool(a.contradicting_evidence) or a.satisfaction == Satisfaction.CONFLICTING
     if a.applicability == Applicability.NOT_APPLICABLE and scope_supported and not conflict:
-        return ValidationCode.OUT_OF_SCOPE, ()
+        return ValidationCode.OUT_OF_SCOPE, DecisionReason.POLICY_NOT_APPLICABLE, ()
     exception_supported = bool(a.exception_evidence) and any(
         ref.field == PolicyField.EXCEPTIONS and ref.excerpt == policy.standard.exceptions
         for ref in c.policy_evidence
@@ -98,12 +101,16 @@ def _disposition(
         and exception_supported
         and not conflict
     ):
-        return ValidationCode.NO_CONFLICT, ()
+        return ValidationCode.NO_CONFLICT, DecisionReason.EXCEPTION_APPEARS_SATISFIED, ()
     if c.classification == Classification.POTENTIAL_VIOLATION:
         if policy.standard.requirement_type != RequirementType.MANDATORY:
-            return ValidationCode.NONMANDATORY_VIOLATION, ()
+            return (
+                ValidationCode.NONMANDATORY_VIOLATION,
+                DecisionReason.NONMANDATORY_REQUIREMENT,
+                (),
+            )
         if a.satisfaction == Satisfaction.SATISFIED and not conflict:
-            return ValidationCode.NO_CONFLICT, ()
+            return ValidationCode.NO_CONFLICT, DecisionReason.REQUIREMENT_REPORTED_SATISFIED, ()
     reasons = []
     if conflict:
         reasons.append(DispositionReason.CONTRADICTING_EVIDENCE)
@@ -118,7 +125,28 @@ def _disposition(
         c.classification == Classification.POTENTIAL_VIOLATION and not exception_supported
     ):
         reasons.append(DispositionReason.EXCEPTION_UNCERTAIN)
-    return ValidationCode.ACCEPTED, tuple(reasons)
+    decision = (
+        DecisionReason.CLARIFICATION_REQUIRED if reasons else DecisionReason.RETAINED_AS_PROPOSED
+    )
+    return ValidationCode.ACCEPTED, decision, tuple(reasons)
+
+
+def _inconsistencies(candidate: CandidateFinding) -> tuple[AssessmentInconsistency, ...]:
+    assessment = candidate.assessment
+    flags = []
+    if candidate.classification == Classification.POTENTIAL_VIOLATION:
+        if assessment.satisfaction == Satisfaction.SATISFIED:
+            flags.append(AssessmentInconsistency.VIOLATION_WITH_SATISFIED_REQUIREMENT)
+        if assessment.applicability == Applicability.NOT_APPLICABLE:
+            flags.append(AssessmentInconsistency.VIOLATION_WITH_INAPPLICABLE_POLICY)
+        if assessment.exception_status == ExceptionStatus.CONDITIONS_APPEAR_SATISFIED:
+            flags.append(AssessmentInconsistency.VIOLATION_WITH_SATISFIED_EXCEPTION)
+    if assessment.contradicting_evidence and assessment.satisfaction in {
+        Satisfaction.SATISFIED,
+        Satisfaction.NOT_SATISFIED,
+    }:
+        flags.append(AssessmentInconsistency.DECISIVE_STATE_WITH_CONTRARY_EVIDENCE)
+    return tuple(flags)
 
 
 def validate_candidates(
@@ -209,7 +237,7 @@ def validate_candidates(
             )
             continue
         assert policy is not None
-        code, reasons = _disposition(candidate, policy)
+        code, decision, reasons = _disposition(candidate, policy)
         classification = Classification.MISSING_INFORMATION if reasons else candidate.classification
         finding_id = digest(
             [
@@ -222,6 +250,7 @@ def validate_candidates(
         )
         if code == ValidationCode.ACCEPTED and finding_id in seen:
             code = ValidationCode.DUPLICATE
+            decision = DecisionReason.DUPLICATE_FINDING
         if code == ValidationCode.ACCEPTED:
             seen.add(finding_id)
             severity = SeverityConsistency.HUMAN_ASSESSMENT_REQUIRED
@@ -270,6 +299,17 @@ def validate_candidates(
                 if code in {ValidationCode.ACCEPTED, ValidationCode.DUPLICATE}
                 else None,
                 disposition_reasons=reasons,
+                disposition=DispositionDiagnostic(
+                    standard_id=policy.standard.standard_id,
+                    requirement_id=candidate.requirement_id,
+                    applicability=candidate.assessment.applicability,
+                    satisfaction=candidate.assessment.satisfaction,
+                    exception_status=candidate.assessment.exception_status,
+                    has_contradicting_evidence=bool(candidate.assessment.contradicting_evidence),
+                    proposed_severity=candidate.severity,
+                    reason=decision,
+                    inconsistencies=_inconsistencies(candidate),
+                ),
             )
         )
     return tuple(findings), tuple(outcomes)

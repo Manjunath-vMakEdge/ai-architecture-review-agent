@@ -1,11 +1,64 @@
 # Milestone 3.2C comparative evaluation
 
+## 3.2C.3 disposition reliability
+
+The [offline decision report](DISPOSITION_RELIABILITY.md) distinguishes the two historical
+`no_conflict` paths using specific reason codes and sanitized assessment metadata. It reproduces
+both paths and the documented encryption conflict with controlled v4 responses. The historical
+candidate cannot be reconstructed. Disposition behavior and historical results are preserved.
+No provider calls were made. Estimated spend remains **$0.05005275**.
+
 ## 3.2C.2 constrained reference selection
 
 The [v4 ADR](decisions/0012-constrain-reference-selection.md) records the shared v3 pattern
 defect and the exact request-scoped enum constraints used at the provider boundary. The
 [final held-out proposal and change record](HELDOUT_LABEL_REVIEW.md) await independent sign-off.
 Previously tagged sources, benchmark results and three failed smoke artifacts below are preserved.
+
+### Tagged v4 Birch Ledger result
+
+One call ran on December 10, 2026 at 23:34:01 UTC from clean source
+`e9f2b8d013a271ecc3da6d02bde82e878ccf1126f9744449fba5dc2fd504c282`,
+tag `milestone-3.2c2-evaluation-source`, branch `codex/milestone-3.2c-constrained-references`.
+Model availability returned HTTP 200, and OpenAI successfully executed strict schema 4 on the
+requested and returned `gpt-5.4-mini-2026-03-17`. Skill 4.0.0 instruction SHA-256 was
+`512de128bce6faf99fe59311c9f4c6ec79888a5d99eef30829728d14c7df6abc`. Configuration
+SHA-256 was `b4994c560683c27f79d26904bf5c80c98d0d220d814cae9f71f963ad9494a955`.
+Fixture, lockfile, corpus, BM25 and runtime budgets matched the preceding smoke. The run covered
+three blocks and 14 policies. The ignored export is `artifacts/m32c-constrained-references/smoke.json`
+with SHA-256 `7564197c6beb2786faaef1d41e13791691748969841ea882cb0d5c536c8fe76f`.
+
+| Candidate | Original category | Resolution and canonical citations | Final outcome |
+| --- | --- | --- | --- |
+| 1 | Potential violation | Passed | `disposition` → `no_conflict`; suppressed. |
+| 2 | Missing information | Passed | Retained: SYN-DP-001.key-ownership, high proposed severity, elevated-information-request signal. |
+| 3 | Missing information | Passed | Retained: SYN-DP-001.key-rotation, high proposed severity, elevated-information-request signal. |
+
+**The reference correction passed live; the end-to-end smoke failed at disposition.** Exact
+architecture and policy excerpts and full provenance are present for the two retained
+information requests. No schema, handle-resolution or canonical citation failure occurred,
+so there is no failed reference field to report. Candidate 1's exported `no_conflict` code
+can arise from an exception reported as satisfied with supporting references or from reported
+requirement satisfaction without contradiction. The export does not retain that suppressed
+candidate's assessments or requirement ID, so the specific branch and claim are unknown.
+Birch Ledger explicitly documents unencrypted restricted production storage and backups.
+Neither retained result identifies that conflict. Do not infer that candidate 1 specifically
+identified it. Both retained severity proposals are high for documentation gaps and require
+human calibration.
+
+Recommended next diagnostic, subject to approval: distinguish the two `no_conflict` branches
+with safe subreason codes plus the validated policy or requirement ID and assessment enums
+for suppressed candidates. Reproduce the disposition with synthetic local candidate fixtures
+before deciding whether any additional live call is warranted. Keep the reference gate intact.
+
+The call took **6,990 ms**, used **4,078 input and 1,126 output tokens**, and cost an estimated
+**$0.00812550**. Cumulative estimated cost was **$0.05005275** of the $3 budget.
+The 17-case regression and the held-out comparison were not run. No follow-up call, reasoning
+tuning or model change was made.
+
+Offline gates before tagging: default **98 passed, one optional Chroma skip, 90.27% coverage**;
+semantic extra **99 passed, 92.65% coverage**. Ruff lint and format, mypy, lockfile and whitespace
+checks passed.
 
 The sections below preserve the original v2 evaluation. The [reference contract ADR](decisions/0011-review-scoped-reference-handles.md) documents the 3.2C.1 correction. The [revised held-out labels](HELDOUT_LABEL_REVIEW.md) are a separate proposal.
 

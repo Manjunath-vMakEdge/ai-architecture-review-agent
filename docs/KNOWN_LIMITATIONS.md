@@ -8,6 +8,12 @@ The 3.2C.1 handle contract also passed strict provider parsing. Its one live smo
 three candidates for wrong-kind handles before canonical validation. The revised wire failure
 does not establish a comparative quality result. [Evaluation record](COMPARATIVE_EVALUATION.md)
 
+The 3.2C.2 smoke cleared reference validation for all three candidates, then failed to
+retain the documented encryption conflict. A generic `no_conflict` disposition obscures
+which assessment drove suppression in that historical export. Future reviews expose the
+decision branch and model assessment enums without adding rejected prose. An exact quotation
+still need not semantically support an exception. [Disposition report](DISPOSITION_RELIABILITY.md)
+
 - **The live provider baseline covers one model snapshot and a small synthetic set.** The credentialed run verified structured responses and recorded latency, token usage, and estimated cost. It also found source-valid classification and exception-handling errors. [Evaluation results](EVALUATION_RESULTS.md)
 - **Exact excerpts establish provenance.** The validator leaves semantic support, policy applicability, conflicting evidence, exception approval and proposed severity to human judgment.
 - **Input and corpus coverage are bounded.** Image-only PDF needs OCR, complex layout can obscure order, DOCX extraction covers a subset of structure, and deeply nested Markdown may omit material. Context limits may exclude blocks or policies. Coverage warnings can inform review but cannot recover missing evidence.
